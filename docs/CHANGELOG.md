@@ -1,5 +1,16 @@
 # Change log
 
+## 1.2.1-beta — 29 November 2026: OpenGame review fixes
+
+Checked against the OpenGame skill guides. See docs/OPENGAME_REVIEW.md.
+
+- **No lost taps:** a jump, strike or roll pressed during a hit-stop now happens straight after it.
+- **Direction keys:** holding left and right together no longer stops Tāne dead; the last one pressed wins.
+- **Sound:** combat, creature and player sounds vary their pitch slightly (±5%), so repeats don't sound robotic.
+- **Reduced motion:** turns on by itself when the phone or computer is set to reduce motion.
+- **Touch:** the HEAVY and BURST buttons never shrink below 48 px.
+- **Safety nets:** a bad position on Tāne puts him back where he last stood, and a broken enemy is removed, instead of crashing the game.
+
 ## 1.2.0-beta — 29 November 2026: cinematic ending and credits song
 
 - **Credits song:** Stacy's "Ascent of the Sacred Peak" (credits) starts the moment Tāne completes his climb. It carries the whole ending, from the final push against Whiro and the three kete to the knowledge spreading. It replaces the game's generated victory music.

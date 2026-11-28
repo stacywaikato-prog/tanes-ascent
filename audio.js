@@ -222,6 +222,7 @@ A.sfx = (name, v = 1, o = {}) => {
   if (A.last[name] && t - A.last[name] < gap) return;            // de-duplicate rapid repeats
   if (A.voices > 28 && cat !== 'cue' && cat !== 'boss') return;  // voice cap keeps the mix clean
   A.last[name] = t;
+  if (o.p == null && (cat === 'combat' || cat === 'creature' || cat === 'player')) o = Object.assign({}, o, { p: .95 + Math.random() * .1 });
   let D = A.cat[cat], vol = v * (FIX[name] || 1);
   if (o.x != null && G.cam) {                                     // stereo position + distance for world sounds
     const dx = o.x - (G.cam.x + G.VW / 2); vol *= clamp(1 - (Math.abs(dx) - 200) / 260, .12, 1);

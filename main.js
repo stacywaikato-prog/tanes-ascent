@@ -19,6 +19,7 @@ G.textQueue = [];
 
 /* ---------- preferences, haptics, device-aware prompts ---------- */
 G.prefs = { shake: true, vibrate: true, hints: true, diff: 'normal', text: 1, calm: false };
+try { if (matchMedia('(prefers-reduced-motion: reduce)').matches) G.prefs.calm = true; } catch (e) { }
 try { Object.assign(G.prefs, JSON.parse(localStorage.getItem('tanes-ascent-prefs') || '{}')); } catch (e) { }
 const savePrefs = () => { try { localStorage.setItem('tanes-ascent-prefs', JSON.stringify(G.prefs)); } catch (e) { } };
 G.buzz = ms => { if (G.prefs.vibrate && G.input.last === 'touch' && navigator.vibrate) try { navigator.vibrate(ms); } catch (e) { } };
@@ -88,6 +89,7 @@ let summary = null, setPage = 'root', capture = null, modeT = 0, lastMode = '', 
 G.cam = cam; let audioMode = 'boot';
 G.shake = n => { if (G.prefs.shake && !calm()) shakeAmt = Math.max(shakeAmt, n); };
 G.hitstop = n => { hitstopN = Math.max(hitstopN, n); };
+const BUFFERED = ['jump', 'attack', 'heavy', 'light', 'roll', 'burst'], heldTaps = {};   // taps made during a hit-stop
 G.toast = (a, b = '') => { const ex = toasts.find(q => q.a === a && q.b === b); if (ex) { ex.t = Math.max(ex.t, 120); return; } toasts.push({ a, b, t: 240 }); if (toasts.length > 2) toasts.shift(); };
 G.bossBanner = txt => { banner = { txt, t: 150 }; G.audio.sfx('phase'); G.audio.duck(.55, .9, 1.2); };
 G.slowmo = 0; G.flash = 0; G.fade = 0;
@@ -255,7 +257,8 @@ function update() {
 function play() {
   const s = S(); { const on = s.ab.includes('burst') ? '1' : '0'; if (cabEl.dataset.burst !== on) cabEl.dataset.burst = on; }
   if (G.tap('pause')) { s.mode = 'pause'; menuSel = 0; return; }
-  if (hitstopN > 0) { hitstopN--; return; }
+  if (hitstopN > 0) { hitstopN--; for (const a of BUFFERED) if (G.input.pressed[a]) heldTaps[a] = 1; return; }
+  for (const a in heldTaps) { G.input.pressed[a] = 1; delete heldTaps[a]; }
   if (G.slowmo > 0) { G.slowmo--; if (G.slowmo % 3) { G.Boss.update(); G.fx.update(); return; } }
   s.time++;
   W.heavenUpdate && W.heavenUpdate(t); W.updatePlayer(); W.updateEnemies(); G.Boss.update(); W.updateItems();

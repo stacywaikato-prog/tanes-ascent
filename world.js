@@ -300,7 +300,10 @@ const vineAt = P => W.tile(Math.floor((P.x + P.w / 2) / T), Math.floor((P.y + P.
 
 W.updatePlayer = () => {
   const P = W.P, S = G.S, L = W.L, ab = a => S.ab.includes(a), b = G.btn, tp = G.tap;
-  const ax = (b('left') ? -1 : 0) + (b('right') ? 1 : 0);
+  // safety net: a bad number in Tāne's position or speed puts him back where he last stood
+  if (!isFinite(P.x + P.y + P.vx + P.vy)) { const g = P.good || L.start; P.x = g.x; P.y = g.y; P.vx = 0; P.vy = 0; G.plog && G.plog.add('error', { msg: 'non-finite player state; restored', n: S.n }); }
+  else if (P.on) P.good = { x: P.x, y: P.y };
+  const ax = b('left') && b('right') ? (G.lastDir || 0) : (b('left') ? -1 : 0) + (b('right') ? 1 : 0);
   if (P.inv > 0) P.inv--; if (P.cd > 0) P.cd--; if (P.rollCd > 0) P.rollCd--; if (P.hurtT > 0) P.hurtT--; if (P.comboT > 0) P.comboT--; else P.combo = 0; if (P.shieldT > 0) P.shieldT--; if (P.wallLock > 0) P.wallLock--;
   if (P.collectT > 0) { P.collectT--; P.vx *= .8; P.vy = Math.min(P.vy + .28, 6); moveX(P); moveY(P); return; }
   P.mana = Math.min(S.maxMana, P.mana + (P.power ? 1 : .04));
@@ -503,7 +506,7 @@ W.updateEnemies = () => {
   const L = W.L, P = W.P, px = P.x + 5, py = P.y + P.h / 2;
   W.mosD = 999;
   for (const e of L.enemies) {
-    if (e.dead) continue; W.curSrc = e.type;
+    if (e.dead) continue; if (!isFinite(e.x + e.y + (e.vx || 0) + (e.vy || 0))) { e.dead = true; continue; } W.curSrc = e.type;
     e.t++; if (e.flash > 0) e.flash--; if (e.stT > 0) e.stT--;
     const dx = px - (e.x + e.w / 2), dy = py - (e.y + e.h / 2), dist = Math.hypot(dx, dy), onScreen = Math.abs(dx) < 260 && Math.abs(dy) < 180;
     if (!onScreen && e.type !== 'spider' && e.type !== 'horror') continue;

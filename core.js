@@ -85,7 +85,7 @@ const DIFF = { assist: { dmg: .5, enemyHp: .75, boss: .7 }, normal: { dmg: 1, en
 G.diff = () => DIFF[(G.prefs && G.prefs.diff) || 'normal'] || DIFF.normal;
 const held = {}, pressed = {}, src = { key: {}, pad: {}, touch: {} };
 ACT.forEach(a => { held[a] = 0; pressed[a] = 0; });
-function recompute(a) { const was = held[a]; held[a] = src.key[a] || src.pad[a] || src.touch[a] ? 1 : 0; if (held[a] && !was) pressed[a] = 1; }
+function recompute(a) { const was = held[a]; held[a] = src.key[a] || src.pad[a] || src.touch[a] ? 1 : 0; if (held[a] && !was) { pressed[a] = 1; if (a === 'left' || a === 'right') G.lastDir = a === 'left' ? -1 : 1; } }
 G.input = { held, pressed, last: 'key' };
 G.btn = a => held[a]; G.tap = a => pressed[a];
 G.anyTap = () => pressed.ok || pressed.jump || pressed.attack;
