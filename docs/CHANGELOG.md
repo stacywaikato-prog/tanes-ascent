@@ -1,5 +1,18 @@
 # Change log
 
+## 1.4.0-beta — 29 November 2026: pre-launch studio audit fixes
+
+- **Every heaven now holds a carving.** Only 4 of the 13 existed, because the hand-built heavens never placed one. Missing carvings now sit above each heaven's last pou.
+- **Secrets give a sacred feather** (mana +5, capped at 120). There was only one feather in the whole game.
+- **Revisit a heaven:** a new title-screen menu lists every heaven reached (all 13 after the ending) and marks found carvings with ◆.
+- **Saves are repaired on load,** so a damaged save no longer crashes Continue. Completion and the furthest heaven reached are now saved.
+- **No first-use stutter:** Tāne's sprites and each heaven's enemies are built during the fade-in instead of mid-play. That stutter reached 41 ms on a slowed CPU.
+- **Speed:** colour parsing is cached.
+- **Removed** the unused Gatekeeper boss code and sprite.
+- **Clearer names:** the secret pickup now says "Secret found" (three things were called "carved stone").
+- **Pause screen** shows the goal.
+- **Tests:** new `tests/integrity.js` with 8 automated checks, run by GitHub on every push.
+
 ## 1.3.0-beta — 29 November 2026: animation polish
 
 Ideas from the OpenGame game-feel guides, built in the game's own pixel style. No new imagery was added.

@@ -1,5 +1,5 @@
 const puppeteer = require('puppeteer-core'); const path = require('path'); const fs = require('fs');
-const URL = 'file://' + path.resolve(__dirname, process.env.GAME || '../tane', 'index.html'), OUT = path.resolve(__dirname, 'shots');
+const URL = 'file://' + path.resolve(__dirname, process.env.GAME || '..', 'index.html'), OUT = path.resolve(__dirname, 'shots');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
   const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--allow-file-access-from-files', '--autoplay-policy=no-user-gesture-required'] });

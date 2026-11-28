@@ -6,7 +6,6 @@ const INFO = {
   ngarara: { name: 'Guardian Ngārara', line: 'Bound by Whiro to guard this heaven. Its scales turn light aside. Make it charge the wall.', hp: 32, reward: 'dash' },
   moonkeeper: { name: 'Keeper of the Moon Gate', line: 'It tests all who climb and serves no one. Strike its four moons, then the keeper.', hp: 30, reward: 'burst' },
   champion: { name: "Whiro's Shadow Champion", line: 'It blocks from the front. Strike after it lunges, from behind, or with a heavy strike.', hp: 36, reward: 'spear' },
-  gatekeeper: { name: 'Gatekeeper of Toi-o-ngā-Rangi', line: 'Only the worthy pass. Its heart opens after it strikes the ground.', hp: 40, reward: null },
   whiro: { name: 'Whiro', line: 'The elder brother. He never forgave the parting. He will not let the kete go.', hp: 120, reward: null }
 };
 B.INFO = INFO;
@@ -22,11 +21,10 @@ B.start = kind => {
   if (kind === 'ngarara') Object.assign(b, { w: 64, h: 28, x: A.x1 - 120, y: fl - 28 });
   if (kind === 'moonkeeper') Object.assign(b, { w: 40, h: 40, cx: (A.x0 + A.x1) / 2, cy: fl - 92, x: 0, y: 0, orbs: [2, 2, 2, 2], orbA: 0, open: 0 });
   if (kind === 'champion') Object.assign(b, { w: 14, h: 34, x: A.x1 - 100, y: fl - 34, vx: 0, vy: 0 });
-  if (kind === 'gatekeeper') Object.assign(b, { w: 60, h: 100, x: A.x1 - 110, y: fl - 100, open: 0 });
   if (kind === 'whiro') Object.assign(b, { w: 22, h: 50, x: A.x1 - 120, y: fl - 64, vx: 0, vy: 0, motes: [], got: 0 });
   B.active = true; B.darkness = 0; B.lightScale = 1;
   G.S.mode = 'bossintro'; B.intro = { t: 0, name: inf.name, line: inf.line };
-  G.audio.setMood({ whiro: 'final', ngarara: 'boss', moonkeeper: 'boss2', champion: 'boss3', gatekeeper: 'boss4' }[kind], 1.6); G.audio.sfx('barrier'); G.audio.sfx(kind === 'moonkeeper' ? 'beam' : 'roar'); G.audio.duck(.45, 1.2, 1.5);
+  G.audio.setMood({ whiro: 'final', ngarara: 'boss', moonkeeper: 'boss2', champion: 'boss3' }[kind], 1.6); G.audio.sfx('barrier'); G.audio.sfx(kind === 'moonkeeper' ? 'beam' : 'roar'); G.audio.duck(.45, 1.2, 1.5);
 };
 B.end = () => { B.active = false; B.b = null; B.darkness = 0; B.lightScale = 1; };
 
@@ -43,7 +41,6 @@ B.hitTest = (box, dmg, atk, o) => {
   if (b.kind === 'ngarara') { if (b.st === 'stun') mult = 3; else mult = .5; }
   if (b.kind === 'champion' && b.st === 'guard') { const front = Math.sign(P().x + 5 - (b.x + b.w / 2)) === b.face; if (front && !o.heavy && !o.charged && !o.burst) { blocked = true; b.counter = true; } else if (front) { b.st = 'stagger'; b.stT = 70; G.audio.sfx('guardbreak', 1, { x: b.x }); } }
   if (b.kind === 'champion' && b.st === 'recover') mult = 1.5;
-  if (b.kind === 'gatekeeper') { hb = { x: b.x + 21, y: b.y + 38, w: 18, h: 18 }; if (!b.open) { if (G.hit(box, { x: b.x, y: b.y, w: b.w, h: b.h })) { atk.hit.add(key); G.audio.sfx('stonehit', .7, { x: b.x + 30 }); G.fx.burst(box.x + box.w / 2, box.y + box.h / 2, '#c8a060', 4, 1); return true; } return false; } }
   if (b.kind === 'whiro' && b.phase === 3 && !G.World.P.power) blocked = true;
   if (!G.hit(box, hb)) return false;
   atk.hit.add(key);
@@ -120,20 +117,6 @@ B.update = () => {
       else if (b.st === 'stagger') { if (b.stT <= 0) { b.st = 'idle'; b.stT = 20; } }
       else if (b.st === 'vanish') { if (b.stT === 20) { b.x = G.clamp(px - p.face * 40, A.x0 + 20, A.x1 - 40); b.face = Math.sign(px - b.x) || 1; G.fx.burst(b.x + 7, b.y + 17, '#2a0a3a', 20, 2); } if (b.stT <= 0) { b.st = 'slash'; b.stT = 20; } }
       b.x = G.clamp(b.x, A.x0 + 18, A.x1 - 18 - b.w);
-      break;
-    }
-    case 'gatekeeper': {
-      if (hp < .5 && b.phase === 1) { b.phase = 2; G.bossBanner('Its eyes burn'); }
-      if (b.open > 0) { b.open--; if (b.open <= 0) { b.st = 'idle'; b.stT = 60; } break; }
-      if (b.st === 'idle' && b.stT <= 0) { const r = Math.random(); if (r < .45) { b.st = 'raise'; b.stT = 55; G.audio.sfx('warn'); } else if (r < .8) { b.st = 'sweep'; b.stT = 60; G.audio.sfx('warn'); } else if (b.phase === 2) { b.st = 'eyes'; b.stT = 90; } else { b.st = 'raise'; b.stT = 55; } }
-      if (b.st === 'raise' && b.stT <= 0) { b.st = 'slam'; b.stT = 20; G.shake(14); G.audio.sfx('slam');
-        [-1, 1].forEach(d => shot({ x: b.x + b.w / 2 - 5 + d * 30, y: fl - 12, w: 10, h: 12, vx: d * 2.8, vy: 0, life: 150, c: '#f2c14e', dmg: 16, k: 'wave' }));
-        for (let i = 0; i < (b.phase === 2 ? 7 : 4); i++) { const x = A.x0 + 30 + Math.random() * (A.x1 - A.x0 - 160); b.hz.push({ x: x - 8, y: fl - 4, w: 16, h: 4, t: 50, live: 0, dmg: 0, kind: 'shadow' }); G.after(12, () => shot({ x, y: A.top, w: 10, h: 10, vx: 0, vy: 2, ay: .1, life: 120, c: '#a89070', dmg: 12 })); } }
-      if (b.st === 'slam' && b.stT <= 0) { b.st = 'open'; b.open = 150; G.audio.sfx('coreopen'); }
-      if (b.st === 'sweep') { if (b.stT === 30) { G.audio.sfx('sweep', 1, { x: b.x }); shot({ x: b.x - 10, y: fl - 44, w: 40, h: 16, vx: -4, vy: 0, life: 120, c: '#7a6a52', dmg: 18, ghost: true, k: 'fist' }); } if (b.stT <= 0) { b.st = 'idle'; b.stT = 70; } }
-      if (b.st === 'eyes') { if (b.stT % 30 === 0) { b.hz.push({ x: px - 8, y: A.top, w: 16, h: fl - A.top, t: 60, live: 24, dmg: 16, kind: 'beam', gold: true }); G.audio.sfx('warn'); } if (b.stT <= 0) { b.st = 'idle'; b.stT = 40; } }
-      if (b.st === 'idle' && Math.abs(px - (b.x + b.w / 2)) > 140) b.x += Math.sign(px - (b.x + b.w / 2)) * .25;
-      b.x = G.clamp(b.x, A.x0 + 120, A.x1 - b.w - 30);
       break;
     }
     case 'whiro': whiroAI(b, p, px, A, fl); break;
@@ -220,12 +203,6 @@ B.draw = (ctx, cx, cy, t) => {
     ctx.drawImage(img(sp, b.face), Math.round(b.x + b.w / 2 - 20 - cx), Math.round(b.y + b.h - 42 - cy)); ctx.globalAlpha = 1;
     if (b.st === 'wind') G.glow(ctx, b.x + b.w / 2 + b.face * 14 - cx, b.y + 16 - cy, 16, '#ff4a3a', .6);
     if (b.st === 'recover' || b.st === 'stagger') { for (let i = 0; i < 3; i++) { const a = t * .12 + i * 2.1; ctx.fillStyle = '#f2c14e'; ctx.fillRect(b.x + 7 - cx + Math.cos(a) * 9, b.y - 6 - cy + Math.sin(a) * 2, 2, 2); } }
-  }
-  if (b.kind === 'gatekeeper') {
-    const v = b.open ? 'o' : b.st === 'raise' ? 'r' : b.st === 'slam' ? 's' : ''; const sp = G.bossSprite('gatekeeper', 0, v);
-    ctx.drawImage(fl2 ? G.tint(sp.r, '#ffffff') : sp.r, Math.round(b.x + b.w / 2 - 44 - cx), Math.round(b.y + b.h - 104 + 4 - cy));
-    if (b.open) G.glow(ctx, b.x + 30 - cx, b.y + 47 - cy, 26, '#fff1c0', .5 + .2 * Math.sin(t * .3));
-    if (b.st === 'eyes' || b.phase === 2) { G.glow(ctx, b.x + 22 - cx, b.y + 14 - cy, 10, '#f2c14e', .7); G.glow(ctx, b.x + 38 - cx, b.y + 14 - cy, 10, '#f2c14e', .7); }
   }
   if (b.kind === 'whiro') {
     if (b.portals) for (const pt of b.portals) { const x = pt.x - cx, y = pt.y - cy; ctx.fillStyle = '#0a020e'; ctx.beginPath(); ctx.ellipse(x, y, 10 + Math.sin(t * .1) * 2, 18, 0, 0, 7); ctx.fill(); ctx.strokeStyle = '#7a1a9a'; ctx.lineWidth = 2; ctx.stroke(); ctx.lineWidth = 1; }

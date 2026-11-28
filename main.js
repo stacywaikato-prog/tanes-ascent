@@ -82,7 +82,7 @@ function wipeStep() { if (!wipe.d) return; wipe.a += wipe.d * .085; if (wipe.d >
 function drawWipe() { if (wipe.a <= 0) return; const a = wipe.a * wipe.a * (3 - 2 * wipe.a); ctx.fillStyle = `rgba(4,2,4,${a})`; ctx.fillRect(0, 0, VW, VH); }
 
 /* ---------- state ---------- */
-const fresh = () => ({ mode: 'boot', n: 1, score: 0, lives: 3, maxHp: 100, maxMana: 60, ab: [], got: [], lore: [], bosses: [], feathers: 0, relics: 0, manaStones: 0, glyphs: 0, check: null, time: 0, lv: null, best: {} });
+const fresh = () => ({ mode: 'boot', n: 1, score: 0, lives: 3, maxHp: 100, maxMana: 60, ab: [], got: [], lore: [], bosses: [], feathers: 0, relics: 0, manaStones: 0, glyphs: 0, check: null, time: 0, lv: null, best: {}, reach: 1, complete: false });
 G.S = fresh();
 const S = () => G.S;
 let summary = null, setPage = 'root', capture = null, modeT = 0, lastMode = '', hpTrail = 100, trailHold = 0, dispScore = 0, lastHp = 100, cam = { x: 0, y: 0 }, shakeAmt = 0, hitstopN = 0, t = 0, toasts = [], banner = null, menuSel = 0, prevMode = 'title', slotMode = 'load', popup = null, deadT = 0, loreSel = 0;
@@ -97,19 +97,37 @@ G.slowmo = 0; G.flash = 0; G.fade = 0;
 /* ---------- saving ---------- */
 const KEY = 'tanes-ascent-save-v1';
 const store = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return null; } };
-const PERSIST = ['n', 'score', 'lives', 'maxHp', 'maxMana', 'ab', 'got', 'lore', 'bosses', 'feathers', 'relics', 'manaStones', 'glyphs', 'check', 'time', 'lv', 'best'];
+const PERSIST = ['n', 'score', 'lives', 'maxHp', 'maxMana', 'ab', 'got', 'lore', 'bosses', 'feathers', 'relics', 'manaStones', 'glyphs', 'check', 'time', 'lv', 'best', 'reach', 'complete'];
+/* A save can be damaged (an old version, a hand-edited export, storage trouble). Repair it field by field instead of crashing on Continue. */
+const num = (v, lo, hi, dflt) => (typeof v === 'number' && isFinite(v)) ? Math.min(hi, Math.max(lo, v)) : dflt;
+const list = (v, ok) => Array.isArray(v) ? v.filter(ok) : [];
+G.sanitizeSave = d => {
+  if (!d || typeof d !== 'object') return null; const f = fresh(), o = {};
+  o.n = Math.round(num(d.n, 1, 13, 1)); o.score = Math.round(num(d.score, 0, 1e9, 0)); o.lives = Math.round(num(d.lives, 1, 99, 3));
+  o.maxHp = num(d.maxHp, 50, 400, f.maxHp); o.maxMana = num(d.maxMana, 30, 200, f.maxMana);
+  o.ab = list(d.ab, a => typeof a === 'string'); o.got = list(d.got, a => typeof a === 'string' || typeof a === 'number'); o.lore = list(d.lore, a => Number.isInteger(a) && a >= 1 && a <= 13);
+  o.bosses = list(d.bosses, a => typeof a === 'string'); ['feathers', 'relics', 'manaStones', 'glyphs'].forEach(k => o[k] = Math.round(num(d[k], 0, 999, 0)));
+  o.check = d.check && typeof d.check === 'object' && isFinite(d.check.x) && isFinite(d.check.y) && Number.isInteger(d.check.n) ? { n: d.check.n, x: d.check.x, y: d.check.y } : null;
+  o.time = num(d.time, 0, 1e10, 0); o.lv = null; o.best = d.best && typeof d.best === 'object' ? d.best : {};
+  o.reach = Math.round(num(d.reach, 1, 13, o.n)); if (o.reach < o.n) o.reach = o.n; o.complete = d.complete === true; o.ts = num(d.ts, 0, 1e15, 0);
+  return o;
+};
 G.save = slot => {
   const s = S(), d = { ts: Date.now() }; PERSIST.forEach(k => d[k] = JSON.parse(JSON.stringify(s[k])));
   try { const all = store() || {}; all[slot] = d; localStorage.setItem(KEY, JSON.stringify(all)); return true; } catch (e) { if (slot !== 'auto') G.toast('Could not save', 'This browser view blocks saving.'); return false; }
 };
-const slotInfo = slot => { const all = store(); return all && all[slot]; };
+const slotInfo = slot => { const all = store(); return all && all[slot] ? G.sanitizeSave(all[slot]) : null; };
 G.loadSlot = slot => { const d = slotInfo(slot); if (!d) return false; const s = fresh(); PERSIST.forEach(k => { if (d[k] !== undefined) s[k] = d[k]; }); G.S = s; dispScore = s.score; G.loadLevel(s.n, true); G.toast('Journey resumed', G.BIOMES[s.n].name + ' · ' + G.BIOMES[s.n].sub); return true; };
 
 /* ---------- level flow ---------- */
 G.loadLevel = (n, atCheck) => {
-  const s = S(); s.n = n; G.Boss.end(); G.clearTimers(); toasts = []; banner = null; G.slowmo = 0; G.flash = 0;
+  const s = S(); s.n = n; s.reach = Math.max(s.reach || 1, n); G.Boss.end(); G.clearTimers(); toasts = []; banner = null; G.slowmo = 0; G.flash = 0;
   if (!s.lv || s.lv.n !== n || !atCheck) s.lv = { n, t0: s.time, kills: 0, deaths: 0, score0: s.score };
   const L = W.L = W.gen(n, s); G.weather.init(L.b); G.fx.reset();
+  if (!L.items.some(i => i.k === 'carving') && !s.got.includes('c' + n) && L.pous.length) {   // every heaven holds one carving: above its last pou
+    const p = L.pous[L.pous.length - 1]; L.items.push({ k: 'carving', x: p.x - 3, y: p.y + 4, w: 12, h: 12, id: 'c' + n, ph: n });
+  }
+  G.prewarm && G.prewarm(L);
   let sx = L.start.x, sy = L.start.y;
   if (atCheck && s.check && s.check.n === n) { sx = s.check.x; sy = s.check.y; L.pous.forEach(p => { if (Math.abs(p.x + 3 - sx) < 4) p.lit = true; }); }
   W.P = W.newPlayer(sx, sy, s); W.P.safe = { x: sx, y: sy }; hpTrail = lastHp = W.P.hp;
@@ -136,7 +154,7 @@ const leaveSummary = () => { const next = S().n; summary = null; S().mode = 'cin
 G.onPlayerDeath = () => { const s = S(); if (s.mode !== 'play') return; if (s.lv) { s.lv.deaths++; if (s.lv.deaths === 4 && G.prefs.diff !== 'assist') G.after(150, () => G.toast('This heaven is testing you', 'Assist mode is in Settings \u2192 Difficulty, any time.')); } { const L = W.L, x1 = L.arena ? L.arena.x1 : L.gate.x; G.plog.add('death', { n: s.n, pct: Math.round(G.clamp((W.P.x - L.start.x) / (x1 - L.start.x), 0, 1) * 100), cause: W.lastCause || 'unknown', boss: G.Boss.active ? G.Boss.b.kind : undefined }); } s.mode = 'dead'; deadT = 0; G.audio.sfx('pdeath'); G.audio.duck(.3, 1.6, 1.5); G.audio.setRush(0); G.audio.setWhine(0); G.Boss.end(); };
 G.grantAbility = ab => { const s = S(); if (!s.ab.includes(ab)) s.ab.push(ab); popup = { kind: 'ability', ab, t: 0 }; s.mode = 'popup'; G.audio.sfx('power'); G.audio.duck(.4, 1.5, 1.5); G.save('auto'); };
 G.openLore = (n, fromPickup) => { G.audio.sfx('popup'); popup = { kind: 'lore', n, t: 0 }; prevMode = S().mode; S().mode = 'popup'; };
-G.startEnding = () => { const s = S(); s.mode = 'cine-wait'; G.endingSong = true; G.audio.song('credits', true); s.complete = true; G.save('auto'); G.after(78, () => G.go(() => G.ending(() => G.go(() => { G.endingSong = false; G.audio.song('credits', false); s.mode = 'title'; menuSel = 0; G.audio.setMood('story'); G.audio.setBiome(0); })))); };
+G.startEnding = () => { const s = S(); s.mode = 'cine-wait'; s.reach = 13; G.endingSong = true; G.audio.song('credits', true); s.complete = true; G.save('auto'); G.after(78, () => G.go(() => G.ending(() => G.go(() => { G.endingSong = false; G.audio.song('credits', false); s.mode = 'title'; menuSel = 0; G.audio.setMood('story'); G.audio.setBiome(0); })))); };
 
 /* ---------- camera ---------- */
 function camTarget() {
@@ -148,7 +166,9 @@ function snapCam() { const [x, y] = camTarget(); cam.x = x; cam.y = y; }
 
 /* ---------- menus ---------- */
 const MENU = {
-  title: () => [slotInfo('auto') && ['Continue', () => G.go(() => G.loadSlot('auto'))], ['New journey', () => startNew(G.prefs.diff || 'normal')], ['Load journey', () => { slotMode = 'load'; prevMode = 'title'; S().mode = 'slots'; menuSel = 0; }], ['Lore book', () => { prevMode = 'title'; S().mode = 'lore'; loreSel = 0; }], ['Settings', () => { prevMode = 'title'; setPage = 'root'; S().mode = 'sound'; menuSel = 0; }], ['Controls', () => { prevMode = 'title'; S().mode = 'controls'; }]].filter(Boolean),
+  title: () => [slotInfo('auto') && ['Continue', () => G.go(() => G.loadSlot('auto'))], ['New journey', () => startNew(G.prefs.diff || 'normal')], ['Load journey', () => { slotMode = 'load'; prevMode = 'title'; S().mode = 'slots'; menuSel = 0; }], (slotInfo('auto') || {}).reach > 1 && ['Revisit a heaven', () => { prevMode = 'title'; S().mode = 'heavens'; menuSel = 0; }], ['Lore book', () => { prevMode = 'title'; S().mode = 'lore'; loreSel = 0; }], ['Settings', () => { prevMode = 'title'; setPage = 'root'; S().mode = 'sound'; menuSel = 0; }], ['Controls', () => { prevMode = 'title'; S().mode = 'controls'; }]].filter(Boolean),
+  heavens: () => { const d = slotInfo('auto'); if (!d) return []; const top = d.complete ? 13 : d.reach;
+    return Array.from({ length: top }, (_, i) => i + 1).map(k => [G.heavenShort(k) + ' · ' + G.BIOMES[k].sub + (d.lore.includes(k) ? '  ◆' : ''), () => G.go(() => { const s = fresh(); PERSIST.forEach(q => { if (d[q] !== undefined) s[q] = d[q]; }); s.check = null; G.S = s; dispScore = s.score; G.loadLevel(k, false); })]); },
   pause: () => [['Resume', () => S().mode = 'play'], ['Restart from checkpoint', () => G.go(() => G.loadLevel(S().n, true))], ['Save journey', () => { slotMode = 'save'; prevMode = 'pause'; S().mode = 'slots'; menuSel = 0; }], ['Lore book', () => { prevMode = 'pause'; S().mode = 'lore'; loreSel = 0; }], ['Settings', () => { prevMode = 'pause'; setPage = 'root'; S().mode = 'sound'; menuSel = 0; }], ['Controls', () => { prevMode = 'pause'; S().mode = 'controls'; }], ['Quit to title', () => G.go(() => { G.plog.add('quit', { n: S().n }); G.Boss.end(); G.clearTimers(); S().mode = 'title'; menuSel = 0; G.audio.setMood('story'); G.audio.setBiome(0); })]],
   sound: () => {
     const pct = k => Math.round(G.audio.vol[k] * 100) + '%', adj = k => d => { G.audio.setVol(k, G.audio.vol[k] + d * .05); G.audio.sfx(k === 'amb' ? 'select' : k === 'music' ? 'slider' : 'hit', 1, { p: G.audio.vol[k] }); };
@@ -218,7 +238,7 @@ function audioTransitions(s) {
 /* ---------- update ---------- */
 function update() {
   if (G.endingSong) G.audio.song('credits', true);   // Stacy's credits song carries the whole ending
-  { const s0 = S(), m = s0.mode; G.audio.titleSong(m === 'title' || m === 'newgame' || (OVERLAYS.includes(m) && (prevMode === 'title' || prevMode === 'newgame'))); }
+  { const s0 = S(), m = s0.mode; G.audio.titleSong(m === 'title' || m === 'newgame' || m === 'heavens' || (OVERLAYS.includes(m) && (prevMode === 'title' || prevMode === 'newgame'))); }
   t++; const s = S();
   wipeStep();
   if (s.mode !== lastMode) { lastMode = s.mode; modeT = 0; } else modeT++;
@@ -234,6 +254,7 @@ function update() {
     case 'pause': if (G.tap('pause') || G.tap('back')) { s.mode = 'play'; break; } runMenu(MENU.pause()); break;
     case 'over': runMenu(MENU.over()); break;
     case 'slots': if (G.tap('back')) { s.mode = prevMode; break; } runMenu(MENU.slots()); break;
+    case 'heavens': if (G.tap('back')) { s.mode = 'title'; menuSel = 0; break; } runMenu(MENU.heavens()); break;
     case 'controls': if (G.tap('back') || G.tap('ok') || G.tap('pause')) { G.audio.sfx('back'); s.mode = prevMode; menuSel = 0; } break;
     case 'sound': if (capture) break; if (G.tap('back') || G.tap('pause')) { G.audio.sfx('back'); if (setPage === 'root') s.mode = prevMode; else setPage = 'root'; menuSel = 0; break; } runMenu(MENU.sound()); break;
     case 'report': if (G.tap('back') || G.tap('pause')) { G.audio.sfx('back'); s.mode = 'sound'; setPage = 'saves'; menuSel = 2; break; } runMenu(MENU.report()); break;
@@ -337,12 +358,13 @@ function render() {
     if (banner && (s.mode === 'play' || s.mode === 'bossintro')) { const a = Math.min(1, banner.t / 20, (150 - banner.t) / 15); ctx.fillStyle = `rgba(0,0,0,${.5 * a})`; ctx.fillRect(0, 80, VW, 30); G.txt(banner.txt.toUpperCase(), VW / 2, 99, { size: 10, font: 'display', color: '#f2c14e', align: 'center', alpha: a }); }
     if (s.mode === 'bossintro') bossIntro();
     hud();
-    if (s.mode === 'pause') { dim(); G.txt('PAUSED', VW / 2, 46, { size: 14, font: 'display', color: '#f2c14e', align: 'center' }); G.txt(G.BIOMES[s.n].name + ' · ' + G.BIOMES[s.n].sub, VW / 2, 58, { size: 5, font: 'body', color: '#b9a998', align: 'center' }); drawMenu(MENU.pause(), VW / 2, 78, 170); }
+    if (s.mode === 'pause') { dim(); G.txt('PAUSED', VW / 2, 42, { size: 14, font: 'display', color: '#f2c14e', align: 'center' }); G.txt(G.BIOMES[s.n].name + ' · ' + G.BIOMES[s.n].sub, VW / 2, 53, { size: 5, font: 'body', color: '#b9a998', align: 'center' }); G.txt('Goal: climb to Toi-o-ngā-Rangi and bring the kete of knowledge home', VW / 2, 61, { size: 4, font: 'mono', color: '#8f7f70', align: 'center' }); drawMenu(MENU.pause(), VW / 2, 78, 170); }
     if (s.mode === 'popup') drawPopup();
     if (s.mode === 'over') { dim(.8); G.txt('WHIRO HOLDS THE PATH', VW / 2, 78, { size: 15, font: 'display', color: '#c2452a', align: 'center' }); drawMenu(MENU.over(), VW / 2, 116, 200); }
     if (s.mode === 'dead' && deadT > 30) G.txt('TĀNE FALLS. HE RISES AGAIN.', VW / 2, 96, { size: 10, font: 'display', color: '#efe6d2', align: 'center', alpha: Math.min(1, (deadT - 30) / 30) });
   } else drawTitleBg();
   if (s.mode === 'title') { drawTitle(); }
+  if (s.mode === 'heavens') { dim(.85); G.txt('REVISIT A HEAVEN', VW / 2, 26, { size: 11, font: 'display', color: '#f2c14e', align: 'center' }); G.txt('◆ carving found', VW / 2, 36, { size: 4, font: 'mono', color: '#8f7f70', align: 'center' }); drawMenu(MENU.heavens(), VW / 2, 50, 260, 'center', 11.5); backBtn(); }
   if (s.mode === 'slots') { dim(.8); G.txt(slotMode === 'load' ? 'LOAD JOURNEY' : 'SAVE JOURNEY', VW / 2, 50, { size: 12, font: 'display', color: '#f2c14e', align: 'center' }); drawMenu(MENU.slots(), VW / 2, 76, 280); backBtn(); }
   if (s.mode === 'controls') drawControls();
   if (s.mode === 'sound') { dim(.88); const ttl = { root: 'SETTINGS', audio: 'AUDIO', game: 'GAMEPLAY', access: 'DISPLAY AND ACCESSIBILITY', keys: 'KEYBOARD KEYS', saves: 'SAVES AND PLAYTEST' }[setPage]; const items = MENU.sound(); G.txt(ttl, VW / 2, setPage === 'keys' ? 24 : 36, { size: 12, font: 'display', color: '#f2c14e', align: 'center' }); drawMenu(items, VW / 2, setPage === 'keys' ? 40 : 60, 240, 'center', setPage === 'keys' ? 12.2 : 14); if (setPage === 'game') G.txt(DIFF_TEXT[G.prefs.diff], VW / 2, 124, { size: 4.6, font: 'body', color: '#c8b8a0', align: 'center', maxW: 240 }); if (setPage === 'keys') G.txt('Choose an action, then press the new key. Arrow keys always work. Esc cancels.', VW / 2, 222, { size: 4, font: 'body', color: '#c8b8a0', align: 'center' }); G.txt(G.prompt('adjust') + ' adjust · ' + G.prompt('back') + ' back', VW / 2, VH - 8, { size: 4, font: 'mono', color: '#8f7f70', align: 'center' }); backBtn(); }

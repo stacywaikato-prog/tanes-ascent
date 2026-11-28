@@ -8,7 +8,8 @@ G.lerp = (a, b, t) => a + (b - a) * t;
 G.rand = (a, b) => a + Math.random() * (b - a);
 G.pick = arr => arr[Math.floor(Math.random() * arr.length)];
 G.rng = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-G.rgb = h => { h = h.replace('#', ''); if (h.length === 3) h = h.split('').map(c => c + c).join(''); return [0, 2, 4].map(i => parseInt(h.substr(i, 2), 16)); };
+const RGB = new Map();   // parsed colours, cached: G.alpha/G.glow run hundreds of times a frame
+G.rgb = h0 => { let c = RGB.get(h0); if (c) return c; let h = h0.replace('#', ''); if (h.length === 3) h = h.split('').map(c => c + c).join(''); c = [0, 2, 4].map(i => parseInt(h.substr(i, 2), 16)); if (RGB.size < 4096) RGB.set(h0, c); return c; };
 G.mix = (a, b, t) => { const A = G.rgb(a), B = G.rgb(b); return 'rgb(' + A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(',') + ')'; };
 G.mixHex = (a, b, t) => { const A = G.rgb(a), B = G.rgb(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
 G.alpha = (h, a) => { const c = G.rgb(h); return `rgba(${c[0]},${c[1]},${c[2]},${a})`; };

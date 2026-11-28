@@ -306,21 +306,6 @@ G.bossSprite = (kind, f = 0, v = '') => {
       else if (st === 'w') { px.l(22, 15, 26, 6, sh, 3); px.l(14, 14, 34, -2 + 6, '#3a2a44', 2); px.p(34, 4, red); }
       else { px.l(22, 16, 27, 22, sh, 3); px.l(32, 4, 22, 40, '#3a2a44', 2); px.poly([[31, 1], [33, 6], [30, 6]], red); }
     }],
-    gatekeeper: [88, 104, px => {
-      const st = '#7a6a52', stD = '#4a3e2e', stH = '#b8a27a', gold = '#f2c14e', core = v === 'o' ? '#ffffff' : '#c2452a';
-      const raise = v === 'r', slam = v === 's';
-      px.r(26, 74, 14, 28, stD); px.r(48, 74, 14, 28, stD); px.r(22, 98, 20, 6, st); px.r(46, 98, 20, 6, st);
-      px.r(18, 30, 52, 48, st); px.r(18, 30, 4, 48, stD); px.r(66, 30, 4, 48, stH);
-      for (let y = 34; y < 76; y += 6) for (let x = 24; x < 64; x += 8) { px.poly([[x, y], [x + 4, y + 4], [x + 8, y]], stD); }
-      px.circ(44, 52, 9, stD); px.circ(44, 52, 6, core); px.circ(44, 52, 3, v === 'o' ? '#fff6c0' : '#7a1d33');
-      px.r(28, 6, 32, 26, st); px.r(28, 6, 32, 3, gold);
-      for (const ex of [36, 52]) { px.circ(ex, 18, 4, stD); px.circ(ex, 18, 2, gold); }
-      px.r(36, 26, 16, 3, stD); for (let i = 37; i < 52; i += 3) px.p(i, 27, stH);
-      px.poly([[28, 6], [20, 0], [30, 2]], gold); px.poly([[60, 6], [68, 0], [58, 2]], gold);
-      const armY = raise ? 4 : slam ? 72 : 40;
-      px.l(18, 36, 8, armY, st, 9); px.circ(8, armY + 4, 7, stD);
-      px.l(70, 36, 80, armY, st, 9); px.circ(80, armY + 4, 7, stD);
-    }],
     whiro: [48, 60, px => {
       const sh = '#07040a', sh2 = '#1c0e24', red = '#ff3a2a', pur = '#4a1a5a', st = v; const w = S(f / 4 * PI * 2) * 2;
       for (let i = 0; i < 7; i++) px.l(16 + i * 3, 40, 12 + i * 4 + w * (i % 2 ? 1 : -1), 58 - (i % 3) * 2, i % 2 ? sh : sh2, 3);

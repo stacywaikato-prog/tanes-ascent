@@ -619,7 +619,7 @@ W.updateItems = () => {
       case 'feather': S.feathers++; S.maxMana += 5; P.mana = S.maxMana; S.score += 500; S.got.push(it.id); G.audio.sfx('feather'); G.toast('Sacred feather', 'Your mana grows. Maximum mana +5.'); G.fx.burst(cx, cy, '#efe6d2', 16, 2); break;
       case 'relic': S.relics++; S.maxHp += 10; P.hp = S.maxHp; S.score += 800; S.got.push(it.id); G.audio.sfx('relic'); G.toast('Pounamu', 'Your body strengthens. Maximum health +10.'); G.fx.burst(cx, cy, '#58d39a', 18, 2); break;
       case 'glyph': { S.glyphs = (S.glyphs || 0) + 1; S.got.push(it.id); S.score += 400; G.audio.sfx('relic'); G.fx.burst(cx, cy, '#f2c14e', 16, 2, { k: 'glow', g: 0 });
-        P.hp = S.maxHp; G.audio.sfx('heal'); G.toast('Carved stone', 'The old words restore you. Health full.'); break; }
+        P.hp = S.maxHp; S.feathers++; S.maxMana = Math.min(120, S.maxMana + 5); P.mana = S.maxMana; G.audio.sfx('heal'); G.toast('Secret found', 'A sacred feather: mana +5, and health full.'); break; }
       case 'carving': if (!S.lore.includes(L.n)) S.lore.push(L.n); S.got.push(it.id); S.score += 1000; G.audio.sfx('carving'); G.audio.duck(.5, 1.2, 1); P.collectT = 40; G.openLore(L.n, true); break;
     }
   }
@@ -800,6 +800,11 @@ W.whiroPresence = (ctx, cx, cy, t) => {
   }
 };
 const FLYING = { bird: 1, mos: 1, bat: 1, spirit: 1 };
+G.prewarm = L => { try {
+  if (!G.prewarmed) { G.prewarmed = true; for (const [pose, nf] of Object.entries(G.TANE_FRAMES)) for (let f = 0; f < nf; f++) G.tane(pose, f);
+    ['jump', 'fall', 'land', 'hurt', 'collect', 'wall', 'hang', 'crouch', 'slide', 'burst', 'shoot'].forEach(p => G.tane(p, 0)); }
+  for (const t of new Set(L.enemies.map(e => e.type))) for (let f = 0; f < 4; f++) G.enemySprite(t, f, '');
+} catch (e) { } };
 W.drawPlayer = (ctx, cx, cy, t) => {
   const P = W.P; if (P.inv > 0 && P.hurtT <= 0 && Math.floor(P.inv / 3) % 2 && G.S.mode === 'play') return;
   let pose = 'idle', f = Math.floor(t / 10) % 4;
