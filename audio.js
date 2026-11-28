@@ -315,21 +315,28 @@ A.setMood = (m, fade = 2.2) => {
   A.step = 0; A.next = t + (old ? .3 : .05);
   A.applyTracks(fade);
 };
-/* ---------- the title song ---------- */
-A.titleSong = on => {
-  if (!A.ctx) return;
-  if (on && !A.songEl) {
-    try { const el = A.songEl = new Audio('music/title.mp3'); el.loop = true; el.preload = 'auto'; el.setAttribute('playsinline', '');
-      A.songG = A.ctx.createGain(); A.songG.gain.value = 0; A.ctx.createMediaElementSource(el).connect(A.songG).connect(A.musicBus); } catch (e) { A.songEl = null; return; }
+/* ---------- Stacy's songs: the title song and the credits song ----------
+   Each plays through an <audio> element routed into the music bus, so the music volume, Settings → Sound off
+   and the pause filter all apply. While a song plays, the game's own generated music is silenced. */
+const SONGS = { title: { src: 'music/title.mp3', loop: true, fin: 2, fout: 1.2 }, credits: { src: 'music/credits.mp3', loop: false, fin: 1.5, fout: 2.5 } };
+A.songs = {};
+A.song = (key, on) => {
+  if (!A.ctx) return; const def = SONGS[key]; let S = A.songs[key];
+  if (on && !S) {
+    try { const el = new Audio(def.src); el.loop = def.loop; el.preload = 'auto'; el.setAttribute('playsinline', '');
+      const g = A.ctx.createGain(); g.gain.value = 0; A.ctx.createMediaElementSource(el).connect(g).connect(A.musicBus); S = A.songs[key] = { el, g, on: false, tryp: false }; } catch (e) { return; }
   }
-  const el = A.songEl; if (!el) return;
-  const t = now();
-  if (on !== A.songOn) { A.songOn = on;
-    A.songG.gain.cancelScheduledValues(t); A.songG.gain.setValueAtTime(A.songG.gain.value, t); A.songG.gain.linearRampToValueAtTime(on ? 1 : 0, t + (on ? 2 : 1.2));
-    if (on) { if (A.mood === 'story') A.setMood('none', 1.2); } else { clearTimeout(A.songStop); A.songStop = setTimeout(() => { if (!A.songOn) el.pause(); }, 1400); if (A.wantMood && A.mood !== A.wantMood) A.setMood(A.wantMood); }
+  if (!S) return; const el = S.el, t = now();
+  if (on !== S.on) { S.on = on; if (key === 'title') A.songOn = on;
+    S.g.gain.cancelScheduledValues(t); S.g.gain.setValueAtTime(S.g.gain.value, t); S.g.gain.linearRampToValueAtTime(on ? 1 : 0, t + (on ? def.fin : def.fout));
+    if (on) { if (!def.loop) { try { el.currentTime = 0; } catch (e) { } } if (A.mood !== 'none') A.setMood('none', 1.2); }
+    else { clearTimeout(S.stop); S.stop = setTimeout(() => { if (!S.on) el.pause(); }, def.fout * 1000 + 200); if (key === 'title' && A.wantMood && A.mood !== A.wantMood) A.setMood(A.wantMood); }
   }
-  if (on && el.paused && A.ctx.state === 'running' && !A.muted && !document.hidden && !A.songTry) { A.songTry = true; const p = el.play(); const done = () => { A.songTry = false; }; p && p.then ? p.then(done, done) : done(); }
+  if (on && el.paused && !el.ended && A.ctx.state === 'running' && !A.muted && !document.hidden && !S.tryp) { S.tryp = true; const p = el.play(); const d = () => { S.tryp = false; }; p && p.then ? p.then(d, d) : d(); }
 };
+A.titleSong = on => A.song('title', on);
+/* how far through a song is: { t, d } in seconds (d = 0 until the file has loaded) */
+A.songTime = key => { const S = A.songs[key]; return S ? { t: S.el.currentTime || 0, d: isFinite(S.el.duration) ? S.el.duration : 0 } : { t: 0, d: 0 }; };
 A.procLevel = () => TRIM[A.mood] == null ? 1 : TRIM[A.mood];
 function choir(m, t, dur, pk) {
   const C = A.ctx, D = A.cur.g, R = A.cur.r, g = C.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(pk, t + .5); g.gain.setValueAtTime(pk, t + dur - .4); g.gain.exponentialRampToValueAtTime(.0001, t + dur);

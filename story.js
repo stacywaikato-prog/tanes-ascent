@@ -1,7 +1,7 @@
 /* Tāne's Ascent — cutscenes, chapter cards, lore and ending */
 (() => {
 const G = window.G, PI = Math.PI;
-const VW = 384, PH = 200;
+const VW = 384, PH = 200, LW = 512, LH = 200;
 
 /* ================= LORE (one carving per heaven, one in Toi-o-ngā-Rangi) ================= */
 G.LORE = {
@@ -72,7 +72,7 @@ C.update = () => {
     if (C.push >= 1) { C.push = 0; C.held = 0; G.audio.sfx('roar'); C.next(); }
     return;
   }
-  if ((G.tap('ok') || G.tap('jump') || G.tap('attack')) && C.t > 25) { if (C.t < s.text.length * 1.2 + 10 && s.text) C.t = Math.max(C.t, s.text.length * 1.2 + 12); else C.next(); return; }
+  if (!s.noAdvance && (G.tap('ok') || G.tap('jump') || G.tap('attack')) && C.t > 25) { if (C.t < s.text.length * 1.2 + 10 && s.text) C.t = Math.max(C.t, s.text.length * 1.2 + 12); else C.next(); return; }
   if (C.t > s.dur) C.next();
 };
 C.next = () => { G.audio.sfx('select', .7); C.i++; C.t = 0; if (C.i >= C.shots.length) C.finish(); };
@@ -81,6 +81,7 @@ C.draw = (ctx) => {
   const s = C.shots[C.i]; if (!s) return; const k = Math.min(1, C.t / s.dur);
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, VW, G.VH);
   s.draw(ctx, C.t, k);
+  if (s.full) { G.txt(G.input.last === 'touch' ? '❚❚ to skip' : G.prompt('back') + ': skip', VW - 6, G.VH - 5, { size: 3.6, font: 'mono', color: '#5a4a44', align: 'right' }); return; }
   // letterbox
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, VW, 18); ctx.fillRect(0, G.VH - 52, VW, 52);
   // fade in/out
@@ -192,20 +193,59 @@ G.ending = done => {
   C.play(shots, () => G.credits(done));
 };
 G.credits = done => {
+  /* The credits roll as Stacy's credits song plays: the camera drifts down through all twelve heavens to
+     Papatūānuku, then holds on Tāne and the three kete at dawn. The roll is timed to end with the song. */
+  const st = G.audio.songTime('credits'), rem = st.d ? st.d - st.t : 150;
+  const D = Math.round(G.clamp(rem, 45, 175) * 60), FIN = 15 * 60, ROLL = D - FIN;
   const lines = [
-    ['display', 14, "TĀNE'S ASCENT"], ['body', 7, 'Ngā Kete o te Wānanga'], ['gap'],
+    ['display', 14, "TĀNE'S ASCENT"], ['body', 7, 'Ngā Kete o te Wānanga'], ['gap'], ['gap'],
     ['mono', 5, 'A GAME BY'], ['display', 10, 'Stacy'], ['gap'],
+    ['mono', 5, 'CULTURAL LEAD'], ['body', 7, 'Stacy'], ['gap'],
     ['mono', 5, 'STORY'], ['body', 6, 'The journey of Tāne-nui-a-Rangi to the uppermost heaven,'], ['body', 6, 'as it is told, in many forms, across Aotearoa.'], ['gap'],
-    ['mono', 5, 'DESIGN, CODE, PIXEL ART AND SOUND'], ['body', 6, "Generated with Claude from Stacy's brief"], ['gap'], ['mono', 5, 'TITLE SONG'], ['body', 6, '“Ascent of the Sacred Peak” by Stacy'], ['gap'],
+    ['mono', 5, 'MUSIC'], ['body', 6, '“Ascent of the Sacred Peak” by Stacy'], ['body', 6, '“Ascent of the Sacred Peak” (credits) by Stacy'], ['gap'],
+    ['mono', 5, 'DESIGN, CODE, PIXEL ART AND SOUND EFFECTS'], ['body', 6, "Generated with Claude from Stacy's brief"], ['gap'],
+    ['mono', 5, 'SOURCES'], ['body', 6, 'The Knowledge Basket: the legend of ngā kete o te wānanga'], ['body', 6, 'Timoti Kāretu, “Te Kete Tuawhā, Te Kete Aroiti” (Te Kaharoa, 2008)'], ['gap'],
     ['mono', 5, 'A NOTE ON THE STORY'], ['body', 6, 'Tellings, names, and the number of heavens differ between iwi.'], ['body', 6, 'This game follows a common outline and claims no single authority.'], ['body', 6, 'Tradition says each heaven held its own tests. The tests in this game are imagined.'], ['body', 6, 'Seek out the people who hold these stories.'], ['gap'],
-    
-    ['mono', 5, 'COLLECTED'], ['body', 6, `${G.S.feathers} feathers · ${G.S.relics} greenstone relics · ${G.S.lore.length} of 13 carvings`], ['gap'], ['gap'],
-    ['display', 12, 'Ngā mihi']
+    ['mono', 5, 'YOUR JOURNEY'], ['body', 6, `${G.S.feathers} feathers · ${G.S.relics} pounamu · ${G.S.lore.length} of 13 carvings`], ['gap'],
+    ['mono', 5, 'MADE FOR'], ['body', 6, 'Rangatahi, and everyone who wants to learn these stories.']
   ];
-  C.play([{ dur: 1500, draw: (ctx, t) => {
-    grad(ctx, '#05030a', '#140a1a', 0, G.VH); drawStars(ctx, .8, t); G.glow(ctx, VW / 2, 0, 120, '#f2c14e', .15);
-    let y = G.VH + 10 - t * .35;
-    for (const [f, s, txt] of lines) { if (f === 'gap') { y += 12; continue; } if (y > -10 && y < G.VH + 10) G.txt(txt, VW / 2, y, { size: s, font: f, color: f === 'mono' ? '#c2452a' : f === 'display' ? '#f2c14e' : '#efe6d2', align: 'center' }); y += s * 1.6 + 4; }
+  const H = lines.reduce((h, [f, s]) => h + (f === 'gap' ? 12 : s * 1.6 + 4), 0), speed = (G.VH + H + 30) / ROLL;
+  const motes = Array.from({ length: 46 }, (_, i) => { const r = G.rng(i * 31 + 5); return [r() * VW, r() * G.VH, .2 + r() * .5, r() * 7]; });
+  for (let n = 1; n <= 13; n++) G.buildBiome(n);
+  const layer = (n, a, t, warm) => { if (a <= 0) return; const b = G.buildBiome(n); ctx0.save(); ctx0.globalAlpha = a;
+    ctx0.drawImage(b.skyC, 0, 0, VW, G.VH);
+    const fx = -((t * .12) % LW), mx = -((t * .3) % LW);
+    for (const o of [0, LW]) { ctx0.drawImage(b.farC, fx + o, G.VH - LH - 4); ctx0.drawImage(b.midC, mx + o, G.VH - LH + 18); }
+    if (warm) { ctx0.globalCompositeOperation = 'soft-light'; ctx0.fillStyle = '#ffb060'; ctx0.fillRect(0, 0, VW, G.VH); }
+    ctx0.restore(); };
+  let ctx0 = null;
+  C.play([{ dur: D, full: true, noAdvance: true, draw: (ctx, t) => {
+    ctx0 = ctx;
+    if (t < ROLL) {
+      // the descent: heaven 13 down to Papatūānuku, each crossfading into the one below
+      const seg = ROLL / 13, i = Math.min(12, Math.floor(t / seg)), k = (t - i * seg) / seg, n = 13 - i, x = G.clamp((k - .72) / .28, 0, 1);
+      layer(n, 1, t); if (n > 1) layer(n - 1, x, t, n - 1 === 1);
+      ctx.fillStyle = `rgba(6,3,10,${n >= 12 ? .72 : .6})`; ctx.fillRect(0, 0, VW, G.VH);
+      const g = ctx.createLinearGradient(VW / 2 - 150, 0, VW / 2 + 150, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(.5, 'rgba(0,0,0,.35)'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, VW, G.VH);
+      for (const [mx, my, sp, ph] of motes) { const y = (my - t * sp) % G.VH; const yy = y < 0 ? y + G.VH : y; ctx.fillStyle = `rgba(255,241,192,${.25 + .35 * Math.abs(Math.sin(t * .03 + ph))})`; ctx.fillRect(Math.round(mx + Math.sin(t * .01 + ph) * 6), Math.round(yy), 1, 1); }
+      let y = G.VH + 10 - t * speed;
+      for (const [f, s, txt] of lines) { if (f === 'gap') { y += 12; continue; } if (y > -12 && y < G.VH + 12) { const edge = Math.min(1, Math.min(y - 14, G.VH - 14 - y) / 26); G.txt(txt, VW / 2, y, { size: s, font: f, color: f === 'mono' ? '#e0603a' : f === 'display' ? '#f2c14e' : '#efe6d2', align: 'center', alpha: Math.max(0, edge) }); } y += s * 1.6 + 4; }
+      const capA = Math.min(1, k * 4, (1 - k) * 4);
+      G.txt(n === 1 ? 'PAPATŪĀNUKU' : G.BIOMES[n].name.toUpperCase() + (n === 13 ? ' · TOI-O-NGĀ-RANGI' : ''), 10, G.VH - 10, { size: 4, font: 'mono', color: '#b8a890', alpha: capA * .9 });
+    } else {
+      // the last card: dawn on Papatūānuku, Tāne with the three kete
+      const u = t - ROLL, a = Math.min(1, u / 90);
+      layer(1, 1, t, true); ctx.fillStyle = `rgba(20,10,4,${.35 - .15 * a})`; ctx.fillRect(0, 0, VW, G.VH);
+      G.glow(ctx, VW / 2, 150, 110, '#ffd890', .55 * a);
+      const sp = G.tane('victory', 0); ctx.imageSmoothingEnabled = false; ctx.drawImage(sp.r, Math.round(VW / 2 - sp.r.width), 186 - sp.r.height * 2, sp.r.width * 2, sp.r.height * 2);
+      for (let j = 0; j < 3; j++) { const kx = VW / 2 - 56 + j * 48, ky = 190; G.glow(ctx, kx + 8, ky + 8, 14, '#f2c14e', .5 * a); ctx.drawImage(G.itemSprite('kete').r, kx, ky, 16, 16); }
+      G.txt('Ngā mihi', VW / 2, 70, { size: 16, font: 'display', color: '#f2c14e', align: 'center', alpha: Math.min(1, u / 60) });
+      G.txt('Thank you for playing Tāne’s Ascent', VW / 2, 92, { size: 6.5, font: 'body', color: '#efe6d2', align: 'center', alpha: G.clamp((u - 60) / 60, 0, 1) });
+      G.txt('Tāne-te-wānanga-ā-rangi · Tāne, bringer of knowledge from the sky', VW / 2, 106, { size: 5.2, font: 'body', color: '#e8c890', align: 'center', alpha: G.clamp((u - 120) / 60, 0, 1) });
+    }
+    const fin = Math.min(1, t / 90), fout = Math.min(1, (D - t) / 180), a = 1 - Math.min(fin, fout);
+    if (a > 0) { ctx.fillStyle = `rgba(0,0,0,${a})`; ctx.fillRect(0, 0, VW, G.VH); }
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, VW, 8); ctx.fillRect(0, G.VH - 4, VW, 4);
   } }], done);
 };
 

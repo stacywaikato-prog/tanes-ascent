@@ -238,7 +238,7 @@ L.init = () => { [L.c, L.x] = G.mk(G.VW, G.PH); };
 L.begin = (col, a) => { const x = L.x; x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, G.VW, G.PH); x.fillStyle = G.alpha(col, a); x.fillRect(0, 0, G.VW, G.PH); x.globalCompositeOperation = 'destination-out'; L.on = a > 0; };
 L.add = (sx, sy, r, s = 1) => { if (!L.on || sx < -r || sy < -r || sx > G.VW + r || sy > G.PH + r) return; const x = L.x, g = x.createRadialGradient(sx, sy, 0, sx, sy, r); g.addColorStop(0, `rgba(0,0,0,${s})`); g.addColorStop(.6, `rgba(0,0,0,${s * .5})`); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(sx - r, sy - r, r * 2, r * 2); };
 L.end = ctx => { if (L.on) ctx.drawImage(L.c, 0, 0); };
-G.glow = (ctx, x, y, r, col, a = .5) => { if (x < -r || y < -r || x > G.VW + r || y > G.PH + r) return; ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, G.alpha(col, a)); g.addColorStop(1, G.alpha(col, 0)); ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2); ctx.restore(); };
+G.glow = (ctx, x, y, r, col, a = .5) => { if (!isFinite(x + y + r + a) || r <= 0) return; if (x < -r || y < -r || x > G.VW + r || y > G.PH + r) return; ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, G.alpha(col, a)); g.addColorStop(1, G.alpha(col, 0)); ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2); ctx.restore(); };
 
 /* ---------- particles (world space) ---------- */
 const FX = G.fx = { list: [] };

@@ -1,5 +1,16 @@
 # Change log
 
+## 1.2.0-beta — 29 November 2026: cinematic ending and credits song
+
+- **Credits song:** Stacy's "Ascent of the Sacred Peak" (credits) starts the moment Tāne completes his climb. It carries the whole ending, from the final push against Whiro and the three kete to the knowledge spreading. It replaces the game's generated victory music.
+- **Cinematic credits:**
+  - The camera drifts down through all twelve heavens to Papatūānuku, each crossfading into the one below, with light motes rising and each heaven's name in the corner.
+  - The roll is timed to finish with the song, then holds on a dawn scene: Tāne with the three kete, "Ngā mihi", "Thank you for playing", and Tāne-te-wānanga-ā-rangi.
+  - It fades to black as the song ends.
+- **New credits:** cultural lead, both songs, sources (the Knowledge Basket legend and Timoti Kāretu), and "made for rangatahi". The collected line now says pounamu.
+- **Skipping:** a stray tap no longer skips the credits; only pause or back does. Afterwards the title song returns.
+- **Stability:** the glow effect now ignores bad positions instead of crashing the game.
+
 ## 1.1.1-beta — 4 November 2026: title song
 
 - **Title song:** Stacy's "Ascent of the Sacred Peak" now plays on the title screen and the menus you open from it. It loops, fades in, and fades out when a journey starts, when the game's own music takes over.

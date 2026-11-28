@@ -134,7 +134,7 @@ const leaveSummary = () => { const next = S().n; summary = null; S().mode = 'cin
 G.onPlayerDeath = () => { const s = S(); if (s.mode !== 'play') return; if (s.lv) { s.lv.deaths++; if (s.lv.deaths === 4 && G.prefs.diff !== 'assist') G.after(150, () => G.toast('This heaven is testing you', 'Assist mode is in Settings \u2192 Difficulty, any time.')); } { const L = W.L, x1 = L.arena ? L.arena.x1 : L.gate.x; G.plog.add('death', { n: s.n, pct: Math.round(G.clamp((W.P.x - L.start.x) / (x1 - L.start.x), 0, 1) * 100), cause: W.lastCause || 'unknown', boss: G.Boss.active ? G.Boss.b.kind : undefined }); } s.mode = 'dead'; deadT = 0; G.audio.sfx('pdeath'); G.audio.duck(.3, 1.6, 1.5); G.audio.setRush(0); G.audio.setWhine(0); G.Boss.end(); };
 G.grantAbility = ab => { const s = S(); if (!s.ab.includes(ab)) s.ab.push(ab); popup = { kind: 'ability', ab, t: 0 }; s.mode = 'popup'; G.audio.sfx('power'); G.audio.duck(.4, 1.5, 1.5); G.save('auto'); };
 G.openLore = (n, fromPickup) => { G.audio.sfx('popup'); popup = { kind: 'lore', n, t: 0 }; prevMode = S().mode; S().mode = 'popup'; };
-G.startEnding = () => { const s = S(); s.mode = 'cine-wait'; G.audio.setMood('victory'); s.complete = true; G.save('auto'); G.after(78, () => G.go(() => G.ending(() => G.go(() => { s.mode = 'title'; menuSel = 0; G.audio.setMood('story'); G.audio.setBiome(0); })))); };
+G.startEnding = () => { const s = S(); s.mode = 'cine-wait'; G.endingSong = true; G.audio.song('credits', true); s.complete = true; G.save('auto'); G.after(78, () => G.go(() => G.ending(() => G.go(() => { G.endingSong = false; G.audio.song('credits', false); s.mode = 'title'; menuSel = 0; G.audio.setMood('story'); G.audio.setBiome(0); })))); };
 
 /* ---------- camera ---------- */
 function camTarget() {
@@ -215,6 +215,7 @@ function audioTransitions(s) {
 
 /* ---------- update ---------- */
 function update() {
+  if (G.endingSong) G.audio.song('credits', true);   // Stacy's credits song carries the whole ending
   { const s0 = S(), m = s0.mode; G.audio.titleSong(m === 'title' || m === 'newgame' || (OVERLAYS.includes(m) && (prevMode === 'title' || prevMode === 'newgame'))); }
   t++; const s = S();
   wipeStep();
