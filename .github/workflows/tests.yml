@@ -22,3 +22,23 @@ jobs:
         env:
           CHROME_PATH: /usr/bin/google-chrome
         run: node integrity.js
+
+  traversal:
+    # Plays every heaven with the gates opened and reports how far it got. Report only: the bot can't solve
+    # the storm brace (Rangi Tuatoru) or the still pool (Rangi Tuarima) on its own, so it doesn't fail the build.
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install the test browser driver
+        working-directory: tests
+        run: npm install --no-audit --no-fund
+      - name: Full-game traversal
+        working-directory: tests
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: node solve.js

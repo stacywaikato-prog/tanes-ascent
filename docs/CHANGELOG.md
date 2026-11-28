@@ -1,5 +1,15 @@
 # Change log
 
+## 1.5.0-beta — 29 November 2026: audit follow-through
+
+- **More enemies in the quiet heavens:** pekapeka from Whiro's army now fly over the path in Rangi Tuarima (2), Tuawhitu (3) and Tuawaru (3). These heavens had 0–1 enemies.
+- **Best times:** every cleared heaven records its best time. "Revisit a heaven" shows ◆ carving, ★ stars and the best time.
+- **Heaven timer:** an optional on-screen timer with your best, in Settings → Display and accessibility.
+- **Toa mode, unlocked by finishing:** the hardest hits and toughest foes, guardian wind-ups about 35% faster, and fewer pou in heavens that have more than two. It's on the new-journey screen and in Settings.
+- **Removed the unused lives and game-over screen:** lives never went down, so the screen could never appear. Old saves keep the field, so they still load.
+- **Code formatted with Prettier:** the longest lines are now readable, with no change in behaviour, and every test passes.
+- **Tests:** the integrity suite now has 12 checks, waits on game frames rather than the clock so slow test machines don't fail it, and runs on GitHub with a full-game traversal report.
+
 ## 1.4.0-beta — 29 November 2026: pre-launch studio audit fixes
 
 - **Every heaven now holds a carving.** Only 4 of the 13 existed, because the hand-built heavens never placed one. Missing carvings now sit above each heaven's last pou.
