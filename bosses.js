@@ -236,7 +236,18 @@ B.draw = (ctx, cx, cy, t) => {
     const im = img(sp, b.face); ctx.drawImage(im, Math.round(b.x + b.w / 2 - 24 * sc - cx), Math.round(b.y + b.h - 58 * sc - cy), 48 * sc, 60 * sc); ctx.globalAlpha = 1;
     if (b.phase === 3 && !G.World.P.power) { ctx.strokeStyle = G.alpha('#3a0a4a', .8); ctx.beginPath(); ctx.arc(b.x + b.w / 2 - cx, b.y + b.h / 2 - cy, 34, 0, 7); ctx.stroke(); }
   }
+  telegraph(ctx, b, cx, cy, t);
 };
+/* one warning language for every boss: before a big attack, a red-pink ring closes in and a mark shows overhead */
+function telegraph(ctx, b, cx, cy, t) {
+  const warn = b.st === 'wind' || b.st === 'raise';
+  if (!warn) { b.tw0 = 0; return; }
+  if (!b.tw0 || b.stT > b.tw0) b.tw0 = Math.max(1, b.stT);
+  const k = G.clamp(1 - b.stT / b.tw0, 0, 1), x = (b.cx != null ? b.cx : b.x + b.w / 2) - cx, y = (b.cy != null ? b.cy : b.y + b.h / 2) - cy;
+  ctx.save(); ctx.strokeStyle = G.alpha('#ff3a6a', .35 + .5 * k); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 46 - 26 * k, 0, 7); ctx.stroke();
+  ctx.lineWidth = 1; ctx.strokeStyle = G.alpha('#ff3a6a', .25); ctx.beginPath(); ctx.arc(x, y, 20, 0, 7); ctx.stroke(); ctx.restore();
+  const top = (b.cy != null ? b.cy - 30 : b.y - 8) - cy; G.txt('!', x, top - 4 - Math.abs(Math.sin(t * .2)) * 2, { size: 9, font: 'display', color: '#ff3a6a', align: 'center' });
+}
 B.lights = (cx, cy) => {
   const b = B.b; if (!b) return;
   if (b.motes) for (const m of b.motes) if (!m.got) G.light.add(m.x - cx, m.y - cy, 34, 1);

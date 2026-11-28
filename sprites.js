@@ -12,7 +12,7 @@ const PAL = {
 };
 function poseOf(name, f) {
   const p = { bx: 0, by: 0, lean: .04, hf: .1, kf: .1, hb: -.1, kb: .05, fa: .5, fe: .9, ba: -.2, be: .3, ta: -1.35, th: 'f', cl: .15, hr: .3, sk: 0, rot: 0 };
-  const t3 = f / 3;
+  const t3 = (name === 'atk0' || name === 'atk1' || name === 'atk2' || name === 'air') ? f / 5 : f / 3;
   switch (name) {
     case 'idle': { const s = S(f / 4 * PI * 2); return { ...p, by: s * .5, cl: .15 + s * .06, hr: .3 + s * .3 }; }
     case 'run': case 'walk': {
@@ -130,7 +130,7 @@ G.tane = (pose, f = 0, gold = false) => {
     rim(px, gold ? '#ffffff' : '#ffd9a0', gold ? '#fff1c0' : '#3ab8b0', .6, .38);
   });
 };
-G.TANE_FRAMES = { idle: 4, run: 8, walk: 8, climb: 4, roll: 6, atk0: 4, atk1: 4, atk2: 4, heavy: 5, air: 4, djump: 7, charge: 3 };
+G.TANE_FRAMES = { idle: 4, run: 8, walk: 8, climb: 4, roll: 6, atk0: 6, atk1: 6, atk2: 6, heavy: 5, air: 6, djump: 7, charge: 3 };
 
 /* ================= CREATURES ================= */
 const CR = {

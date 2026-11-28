@@ -1,5 +1,18 @@
 # Change log
 
+## 1.3.0-beta — 29 November 2026: animation polish
+
+Ideas from the OpenGame game-feel guides, built in the game's own pixel style. No new imagery was added.
+
+- **Smoother strikes:** the three combo strikes and the air strike now have 6 frames instead of 4.
+- **Squash and stretch:** Tāne squashes when he lands (more after a long fall) and stretches as he takes off.
+- **Taiaha light arc:** a light arc follows each strike.
+- **Dash and roll trails:** dashing and rolling leave fading jade afterimages.
+- **Enemy hit reactions:** enemies flinch when hit (squash plus a small knock-back) on top of the white flash.
+- **Idle life:** creatures that stand still breathe gently.
+- **Boss warnings:** every boss wind-up shows one shared warning, a red-pink ring closing in and a "!" overhead. The colour is used for nothing else, so it always means "big attack coming".
+- **Reduced motion:** with "Reduced motion and flashing" on, squash, trails, arcs and breathing are switched off.
+
 ## 1.2.1-beta — 29 November 2026: OpenGame review fixes
 
 Checked against the OpenGame skill guides. See docs/OPENGAME_REVIEW.md.

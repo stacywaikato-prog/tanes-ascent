@@ -717,7 +717,11 @@ W.draw = (ctx, cam, t) => {
     if (e.type === 'beast') { v = e.st === 'charge' ? 'c' : e.st === 'tell' ? 't' : e.st === 'dazed' ? 'd' : ''; f = Math.floor(e.t / (e.st === 'charge' ? 3 : 8)) % 4; if (e.st === 'tell') G.glow(ctx, sx + e.w / 2 + e.face * 10, sy + 4, 14, '#c8b8ff', .5); }
     const sp = G.enemySprite(e.type, f, v); if (!sp) continue;
     const img = e.face > 0 ? sp.r : sp.l, dx = Math.round(sx + e.w / 2 - sp.w / 2), dy = Math.round(sy + e.h - sp.h + (e.type === 'liz' ? 3 : e.type === 'guard' ? 2 : e.type === 'warrior' ? 3 : 2));
-    ctx.drawImage(e.flash > 0 && e.flash % 2 ? G.tint(img, '#ffffff') : img, dx, dy);
+    const eim = e.flash > 0 && e.flash % 2 ? G.tint(img, '#ffffff') : img, calmE = G.prefs && G.prefs.calm;
+    let esx = 1, esy = 1, eox = 0;
+    if (e.flash > 0 && !calmE) { const k = e.flash / 8; esx = 1 + .18 * k; esy = 1 - .14 * k; eox = (e.kb ? Math.sign(e.kb) : 0) * 2 * k; }              // flinch
+    else if (!calmE && Math.abs(e.vx || 0) < .05 && !FLYING[e.type]) { esy = 1 + .035 * Math.sin(e.t * .08 + e.x * .01); esx = 1 / esy; }   // breathing
+    if (esx !== 1 || esy !== 1) { ctx.save(); ctx.translate(dx + sp.w / 2 + eox, dy + sp.h); ctx.scale(esx, esy); ctx.drawImage(eim, -sp.w / 2, -sp.h); ctx.restore(); } else ctx.drawImage(eim, dx, dy);
     if (e.type === 'stalk' && e.st === 'hidden') G.glow(ctx, sx + 16, sy + 3, 6, '#ff4a3a', .4);
   }
   if (G.Boss && G.Boss.active) G.Boss.draw(ctx, cx, cy, t);
@@ -795,6 +799,7 @@ W.whiroPresence = (ctx, cx, cy, t) => {
     G.toast('\u201cYou tore our parents apart. The kete are mine by birth.\u201d', 'Whiro, the elder brother, somewhere in the dark');
   }
 };
+const FLYING = { bird: 1, mos: 1, bat: 1, spirit: 1 };
 W.drawPlayer = (ctx, cx, cy, t) => {
   const P = W.P; if (P.inv > 0 && P.hurtT <= 0 && Math.floor(P.inv / 3) % 2 && G.S.mode === 'play') return;
   let pose = 'idle', f = Math.floor(t / 10) % 4;
@@ -808,7 +813,7 @@ W.drawPlayer = (ctx, cx, cy, t) => {
   else if (P.st === 'slide') pose = 'slide';
   else if (P.st === 'dash') pose = 'run', f = 2;
   else if (P.st === 'crouch') pose = 'crouch';
-  else if (P.atk) { const a = P.atk; if (a.kind === 'heavy') { pose = 'heavy'; f = Math.min(4, Math.floor(P.atkT / 26 * 5)); } else if (a.kind === 'air') { pose = 'air'; f = Math.min(3, Math.floor(P.atkT / 16 * 4)); } else { pose = 'atk' + a.kind[1]; f = Math.min(3, Math.floor(P.atkT / 10 * 4)); } }
+  else if (P.atk) { const a = P.atk; if (a.kind === 'heavy') { pose = 'heavy'; f = Math.min(4, Math.floor(P.atkT / 26 * 5)); } else if (a.kind === 'air') { pose = 'air'; f = Math.min(5, Math.floor(P.atkT / 16 * 6)); } else { pose = 'atk' + a.kind[1]; f = Math.min(5, Math.floor(P.atkT / 10 * 6)); } }
   else if (P.burstT > 0) { pose = 'burst'; P.burstT--; }
   else if (P.charge > 6) { pose = 'charge'; f = Math.min(2, Math.floor(P.charge / 20)); }
   else if (P.shootT > 0) { pose = 'shoot'; P.shootT--; }
@@ -821,7 +826,18 @@ W.drawPlayer = (ctx, cx, cy, t) => {
   const sp = G.tane(pose, f, P.power), face = P.wallDir ? P.wallDir : P.face;
   const x = Math.round(P.x + 5 - 24 - cx), y = Math.round(P.y + P.h - 44 - cy + (P.h === 12 ? 0 : 0));
   if (P.power) G.glow(ctx, P.x + 5 - cx, P.y + 10 - cy, 22, '#ffe08a', .4);
-  ctx.drawImage(face > 0 ? sp.r : sp.l, x, y);
+  const calm = G.prefs && G.prefs.calm, im = face > 0 ? sp.r : sp.l;
+  // afterimages while dashing or rolling
+  P.trail = P.trail || []; if ((P.st === 'dash' || P.st === 'roll') && !calm) P.trail.push({ x, y, im, a: .45 }); 
+  for (let i = P.trail.length - 1; i >= 0; i--) { const g = P.trail[i]; g.a -= .07; if (g.a <= 0) { P.trail.splice(i, 1); continue; } ctx.save(); ctx.globalAlpha = g.a; ctx.drawImage(G.tint(g.im, '#7ad8d0'), g.x, g.y); ctx.restore(); }
+  // squash on landing, stretch on take-off (anchored at the feet)
+  let sx = 1, sy = 1; if (!calm) { if (P.landT > 0) { const k = P.landT / 9; sx = 1 + .14 * k; sy = 1 - .12 * k; } else if (!P.on && P.vy < -2.5) { sx = .92; sy = 1.08; } }
+  if (sx !== 1) { ctx.save(); const fx = x + 24, fy = y + 44; ctx.translate(fx, fy); ctx.scale(sx, sy); ctx.drawImage(im, -24, -44); ctx.restore(); } else ctx.drawImage(im, x, y);
+  // light arc behind each taiaha swing
+  if (P.atk && P.atk.kind !== 'heavy' && P.atkT < 9 && !calm) { const k = P.atkT / 9, hx = P.x + 5 - cx + face * 4, hy = P.y + 12 - cy, r = 17;
+    const up = P.atk.kind === 'k1', a0 = face > 0 ? (up ? 1.1 : -1.9) : (up ? Math.PI - 1.1 : Math.PI + 1.9), sweep = (up ? -3 : 3) * face * Math.min(1, k * 1.6);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = G.alpha('#fff1c0', .8 * (1 - k * .7)); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(hx, hy, r, Math.min(a0, a0 + sweep), Math.max(a0, a0 + sweep)); ctx.stroke();
+    ctx.strokeStyle = G.alpha('#f2c14e', .5 * (1 - k * .7)); ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(hx, hy, r + 3, Math.min(a0, a0 + sweep), Math.max(a0, a0 + sweep)); ctx.stroke(); ctx.restore(); }
   if (G.S.ab.includes('shield') && P.shieldT <= 0) { ctx.strokeStyle = G.alpha('#7fd36a', .25 + .1 * Math.sin(t * .1)); ctx.beginPath(); ctx.ellipse(P.x + 5 - cx, P.y + P.h / 2 - cy, 12, P.h / 2 + 4, 0, 0, 7); ctx.stroke(); }
   if (P.hurtT > 12) { ctx.save(); ctx.globalAlpha = .6; ctx.drawImage(G.tint(face > 0 ? sp.r : sp.l, '#ffffff'), x, y); ctx.restore(); }
 };
