@@ -67,7 +67,9 @@
     h13: 0.73,
     boss2: 0.93,
     boss3: 0.73,
-    boss4: 0.7
+    boss4: 0.7,
+    boss5: 0.8,
+    boss6: 0.75
   }); // heaven and guardian themes, measured from 24 s renders
   /* Per-heaven ambience trims, measured the same way (12 s renders, target ≈ −38 dBFS RMS so beds sit under the score). */
   const AMB_TRIM = {
@@ -943,6 +945,76 @@
         for (let i = 0; i < 4; i++) bell(D, t + i * 0.03, 1760 + i * 220, 0.02 * v, 0.3);
       }
     ],
+    /* Pouākai: a falling whistle, then air tearing */
+    dive: [
+      'boss',
+      0.3,
+      0.8,
+      (D, t, v) => {
+        sweep(D, t, 1800, 300, 0.6, 'sine', 0.06 * v);
+        const f = noiseHit(t, 0.7, 'bandpass', 2000, 0.14 * v, D, 2);
+        f.frequency.exponentialRampToValueAtTime(400, t + 0.7);
+      }
+    ],
+    /* Hollow Host: many breaths rushing together */
+    swarm: [
+      'boss',
+      0.3,
+      0.9,
+      (D, t, v) => {
+        for (let i = 0; i < 4; i++) noiseHit(t + i * 0.05, 0.6, 'bandpass', 500 + i * 260, 0.06 * v, D, 4);
+        sweep(D, t, 160, 320, 0.7, 'triangle', 0.04 * v);
+      }
+    ],
+    /* Shadow Tāne: a reversed whoosh and a low thud */
+    shadowstep: [
+      'boss',
+      0.15,
+      0.5,
+      (D, t, v) => {
+        const f = noiseHit(t, 0.25, 'bandpass', 300, 0.12 * v, D, 2);
+        f.frequency.exponentialRampToValueAtTime(2400, t + 0.25);
+        osc('sine', 48, t + 0.22, 0.2, D, 0.16 * v, 0.002);
+      }
+    ],
+    dark: [
+      'boss',
+      0.06,
+      0.3,
+      (D, t, v) => {
+        sweep(D, t, 520, 140, 0.25, 'sawtooth', 0.035 * v);
+        osc('sine', 90, t, 0.2, D, 0.06 * v, 0.002);
+      }
+    ],
+    /* Aka Vine: a creak and a snap of taut fibre */
+    aka: [
+      'player',
+      0.1,
+      0.35,
+      (D, t, v) => {
+        noiseHit(t, 0.08, 'bandpass', 1400, 0.08 * v, D, 6);
+        sweep(D, t + 0.03, 300, 620, 0.18, 'triangle', 0.05 * v);
+        woodTap(D, t + 0.12, 700, 0.05 * v);
+      }
+    ],
+    /* Breath of Hau: a soft rising breath */
+    glide: [
+      'player',
+      0.3,
+      0.6,
+      (D, t, v) => {
+        const f = noiseHit(t, 0.5, 'bandpass', 600, 0.05 * v, D, 1.5);
+        f.frequency.exponentialRampToValueAtTime(1300, t + 0.5);
+      }
+    ],
+    reveal: [
+      'cue',
+      0.2,
+      0.6,
+      (D, t, v) => {
+        for (let i = 0; i < 3; i++) bell(D, t + i * 0.07, [1319, 1568, 1976][i], 0.025 * v, 0.4);
+      }
+    ],
     warn: [
       'cue',
       0.15,
@@ -1331,6 +1403,14 @@
     dark: { bpm: 76, root: 45, sc: [0, 1, 5, 7, 8], layers: ['pad', 'drum', 'bass', 'whisper'] },
     boss: { bpm: 132, root: 45, sc: [0, 3, 5, 6, 7, 10], layers: ['drum', 'bass', 'choir', 'hat', 'stab'] },
     final: { bpm: 120, root: 43, sc: [0, 3, 5, 7, 8, 10], layers: ['drum', 'bass', 'choir', 'hat', 'stab', 'flute'] },
+    /* moods that exist for the recorded score (music/score); the synth versions are only a fallback */
+    final2: { bpm: 132, root: 43, sc: [0, 3, 5, 7, 8, 10], layers: ['drum', 'bass', 'choir', 'hat', 'stab', 'flute'] },
+    final3: { bpm: 132, root: 51, sc: [0, 2, 4, 7, 9], layers: ['drum', 'bass', 'choir', 'hat', 'flute', 'theme'], ti: 'choir' },
+    o1: { bpm: 58, root: 43, sc: [0, 3, 5, 7, 10], layers: ['pad', 'flute'] },
+    o2: { bpm: 68, root: 43, sc: [0, 3, 5, 7, 10], layers: ['pad', 'drum', 'bass'] },
+    o3: { bpm: 68, root: 55, sc: [0, 2, 4, 7, 9], layers: ['choir', 'flute', 'pluck'] },
+    journey: { bpm: 60, root: 55, sc: [0, 2, 4, 7, 9], layers: ['pad', 'pluck', 'flute'] },
+    e1: { bpm: 68, root: 51, sc: [0, 2, 4, 7, 9], layers: ['choir', 'flute', 'pluck'] },
     victory: { bpm: 70, root: 55, sc: [0, 2, 4, 7, 9], layers: ['choir', 'flute', 'pluck'] },
     none: { bpm: 60, root: 50, sc: [0], layers: [] },
     /* One theme per heaven. Each carries Tāne's leitmotif ('theme'), re-voiced into that heaven's own scale,
@@ -1351,7 +1431,11 @@
     /* One theme per guardian ('boss' = Guardian Ngārara, 'final' = Whiro, both from the original score) */
     boss2: { bpm: 124, root: 49, sc: [0, 1, 5, 7, 8], layers: ['drum', 'bass', 'choir', 'hat', 'pluck'] },
     boss3: { bpm: 140, root: 44, sc: [0, 1, 3, 6, 7], layers: ['drum', 'bass', 'hat', 'stab', 'whisper'] },
-    boss4: { bpm: 112, root: 47, sc: [0, 3, 5, 7, 10], layers: ['drum', 'bass', 'choir', 'stab', 'theme'], ti: 'choir' }
+    boss4: { bpm: 112, root: 47, sc: [0, 3, 5, 7, 10], layers: ['drum', 'bass', 'choir', 'stab', 'theme'], ti: 'choir' },
+    /* the Hollow Host: slow, hollow, mostly breath and voices */
+    boss5: { bpm: 96, root: 46, sc: [0, 1, 3, 6, 8], layers: ['pad', 'choir', 'whisper', 'drum', 'pluck'] },
+    /* Shadow Tāne: Tāne's own leitmotif, voiced dark and driven */
+    boss6: { bpm: 132, root: 43, sc: [0, 1, 3, 5, 7], layers: ['drum', 'bass', 'hat', 'stab', 'whisper', 'theme'], ti: 'choir' }
   };
   /* Tāne's leitmotif in scale degrees: [start step, degree, length in 16ths]. Two phrases, four bars. */
   const THEME = [];
@@ -1380,7 +1464,7 @@
     });
   }
   A.MOODS = MOODS;
-  const isBossMood = m => m === 'final' || /^boss/.test(m);
+  const isBossMood = m => /^final/.test(m) || /^boss/.test(m);
   A.setMood = (m, fade = 2.2) => {
     A.wantMood = m;
     if (A.songOn && m === 'story') m = 'none'; // the title song replaces the menu music
@@ -1638,6 +1722,42 @@
     }
   };
 
+  /* ---------- the recorded score: Suno tracks made for the game (music/score, listed in score.js) ----------
+   Each file is already cut to a seamless loop (or is a one-shot cue) and levelled. A track is fetched and decoded
+   the first time its mood is wanted; until then, or if it can't load (e.g. opened from file://), the synth score plays. */
+  A.scoreTrack = m => {
+    const M = window.SCORE_MANIFEST || {},
+      e = M[m];
+    if (!e || !A.ctx) return null;
+    if (e.buf) return e;
+    if (!e.loading && !e.failed) {
+      e.loading = true;
+      fetch('music/score/' + e.f)
+        .then(r => {
+          if (!r.ok) throw new Error(r.status);
+          return r.arrayBuffer();
+        })
+        .then(ab => A.ctx.decodeAudioData(ab))
+        .then(buf => {
+          Object.assign(e, { buf, a: 0, b: e.once ? buf.duration : Math.min(buf.duration, e.len || buf.duration), gain: e.g || 1, pos: 0 });
+          e.loading = false;
+          if (A.mood === m) A.applyTracks(1.2, true);
+        })
+        .catch(() => {
+          e.loading = false;
+          e.failed = true;
+        });
+    }
+    return null;
+  };
+  /* warm the cache: decode the next few tracks the player is likely to need */
+  A.preloadScore = ms => ms.forEach(m => A.scoreTrack(m));
+  /* a recorded track for this mood is still loading: hold the synth back so it doesn't flash in for a second */
+  A.scorePending = m => {
+    const e = (window.SCORE_MANIFEST || {})[m];
+    return !!(e && e.loading && !e.failed);
+  };
+
   /* ---------- player-supplied music (e.g. Suno tracks): decoded, trimmed for gapless loops, loudness-normalised ---------- */
   A.loadTrack = (slot, file) =>
     new Promise((res, rej) => {
@@ -1704,7 +1824,8 @@
   A.applyTracks = (fade = 2, force) => {
     if (!A.ctx) return;
     const t = now();
-    const want = isBossMood(A.mood) ? A.tracks.boss : A.mood === 'none' ? null : A.tracks.area;
+    const user = isBossMood(A.mood) ? A.tracks.boss : A.mood === 'none' || /^[oe]\d|^journey/.test(A.mood) ? null : A.tracks.area;
+    const want = user || A.scoreTrack(A.mood);
     if (A.playing && A.playing.tr === want && !force) return;
     if (!A.playing || A.playing.tr !== want) {
       stopPlaying(fade);
@@ -1712,9 +1833,10 @@
         const src = A.ctx.createBufferSource(),
           g = A.ctx.createGain();
         src.buffer = want.buf;
-        src.loop = true;
+        src.loop = !want.once;
         src.loopStart = want.a;
         src.loopEnd = want.b;
+        if (want.once) want.pos = 0;
         g.gain.value = 0;
         g.gain.linearRampToValueAtTime(want.gain, t + fade);
         src.connect(g).connect(A.musicBus);
@@ -1724,7 +1846,7 @@
       }
     }
     // the procedural score sits under a custom track only where no custom track covers this state
-    A.procOn = !A.playing;
+    A.procOn = !A.playing && !A.scorePending(A.mood);
     if (A.cur) {
       const g = A.cur.g.gain;
       g.cancelScheduledValues(t);

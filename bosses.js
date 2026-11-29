@@ -26,6 +26,7 @@
     whiro: { name: 'Whiro', line: 'The elder brother. He never forgave the parting. He will not let the kete go.', hp: 120, reward: null }
   };
   B.INFO = INFO;
+  B.ext = {}; // extra guardians register here (guardians.js)
   const P = () => G.World.P,
     L = () => G.World.L;
   const shot = o => L().shots.push(Object.assign({ w: 7, h: 7, life: 180, dmg: 14, c: '#9a4aff' }, o));
@@ -59,14 +60,16 @@
       Object.assign(b, { w: 40, h: 40, cx: (A.x0 + A.x1) / 2, cy: fl - 92, x: 0, y: 0, orbs: [2, 2, 2, 2], orbA: 0, open: 0 });
     if (kind === 'champion') Object.assign(b, { w: 14, h: 34, x: A.x1 - 100, y: fl - 34, vx: 0, vy: 0 });
     if (kind === 'whiro') Object.assign(b, { w: 22, h: 50, x: A.x1 - 120, y: fl - 64, vx: 0, vy: 0, motes: [], got: 0 });
+    const X = B.ext[kind];
+    if (X) X.start(b, A, fl);
     B.active = true;
     B.darkness = 0;
     B.lightScale = 1;
     G.S.mode = 'bossintro';
     B.intro = { t: 0, name: inf.name, line: inf.line };
-    G.audio.setMood({ whiro: 'final', ngarara: 'boss', moonkeeper: 'boss2', champion: 'boss3' }[kind], 1.6);
+    G.audio.setMood((X && X.mood) || { whiro: 'final', ngarara: 'boss', moonkeeper: 'boss2', champion: 'boss3' }[kind], 1.6);
     G.audio.sfx('barrier');
-    G.audio.sfx(kind === 'moonkeeper' ? 'beam' : 'roar');
+    G.audio.sfx((X && X.cry) || (kind === 'moonkeeper' ? 'beam' : 'roar'));
     G.audio.duck(0.45, 1.2, 1.5);
   };
   B.end = () => {
@@ -133,6 +136,16 @@
     }
     if (b.kind === 'champion' && b.st === 'recover') mult = 1.5;
     if (b.kind === 'whiro' && b.phase === 3 && !G.World.P.power) blocked = true;
+    const X = B.ext[b.kind];
+    if (X && X.hit) {
+      const r = X.hit(b, box, dmg, o);
+      if (r === false) return false;
+      if (r) {
+        atk.hit.add(key);
+        return true;
+      }
+      if (X.mult) mult = X.mult(b, o);
+    }
     if (!G.hit(box, hb)) return false;
     atk.hit.add(key);
     if (blocked) {
@@ -140,11 +153,15 @@
       G.fx.burst(box.x + box.w / 2, box.y + box.h / 2, '#ffffff', 6, 2);
       return true;
     }
+    return B.damage(b, dmg, mult, hb);
+  };
+  /* apply a landed hit (shared by every guardian) */
+  B.damage = (b, dmg, mult, hb) => {
     b.hp -= dmg * mult;
     b.flash = 6;
     G.audio.sfx(mult > 1 ? 'crit' : 'bosshit', 1, { x: hb.x + hb.w / 2 });
     if (mult > 1) G.audio.sfx('bosshit', 0.8, { x: hb.x });
-    G.fx.burst(hb.x + hb.w / 2, hb.y + hb.h / 2, b.kind === 'whiro' || b.kind === 'champion' ? '#7a2a9a' : '#fff1c0', 10, 2.5);
+    G.fx.burst(hb.x + hb.w / 2, hb.y + hb.h / 2, b.kind === 'whiro' || b.kind === 'champion' || b.kind === 'shadow' ? '#7a2a9a' : '#fff1c0', 10, 2.5);
     G.S.score += 10;
     if (b.hp <= 0) defeat(b);
     return true;
@@ -175,6 +192,7 @@
     L().gate.open = true;
     L().enemies = [];
     B.end();
+    if (G.onGuardianDown && G.onGuardianDown(b.kind)) return;
     if (b.kind === 'whiro') {
       G.startEnding();
       return;
@@ -456,10 +474,14 @@
       case 'whiro':
         whiroAI(b, p, px, A, fl);
         break;
+      default:
+        if (B.ext[b.kind]) B.ext[b.kind].update(b, p, px, A, fl, hp);
     }
     // contact damage
-    const body = b.kind === 'moonkeeper' ? { x: b.cx - 16, y: b.cy - 16, w: 32, h: 32 } : b;
-    if (G.hit(p, body) && !(b.kind === 'ngarara' && b.st === 'stun')) G.World.hurtPlayer(b.kind === 'whiro' ? 20 : 16, b.x + b.w / 2);
+    const X = B.ext[b.kind];
+    const body = X ? X.body(b) : b.kind === 'moonkeeper' ? { x: b.cx - 16, y: b.cy - 16, w: 32, h: 32 } : b;
+    if (body && G.hit(p, body) && !(b.kind === 'ngarara' && b.st === 'stun'))
+      G.World.hurtPlayer(b.kind === 'whiro' ? 20 : (X && X.touch) || 16, b.x + b.w / 2);
     if (b.kind === 'moonkeeper')
       for (let i = 0; i < 4; i++)
         if (b.orbs[i] > 0) {
@@ -476,6 +498,7 @@
       b.st = 'idle';
       b.stT = 60;
       G.bossBanner('Whiro opens the dark');
+      G.audio.setMood('final2', 2);
       b.portals = [
         { x: A.x0 + 30, y: fl - 90 },
         { x: A.x1 - 50, y: fl - 90 }
@@ -509,6 +532,7 @@
         G.audio.duck(0.4, 1.5, 1.5);
         G.shake(12);
         G.bossBanner('Tāne carries Te Ao Mārama');
+        G.audio.setMood('final3', 1.2);
         G.flash = 1;
         B.darkness = 0.35;
         b.phase = 3.5;
@@ -794,6 +818,7 @@
         ctx.stroke();
       }
     }
+    if (B.ext[b.kind]) B.ext[b.kind].draw(ctx, b, cx, cy, t, img);
     telegraph(ctx, b, cx, cy, t);
   };
   /* one warning language for every boss: before a big attack, a red-pink ring closes in and a mark shows overhead */
@@ -828,5 +853,8 @@
     if (b.motes) for (const m of b.motes) if (!m.got) G.light.add(m.x - cx, m.y - cy, 34, 1);
     for (const h of b.hz) if (h.t < h.live && h.kind === 'beam') G.light.add(h.x + h.w / 2 - cx, h.y + h.h - 30 - cy, 60, 1);
     if (b.kind === 'moonkeeper') G.light.add(b.cx - cx, b.cy - cy, 90, 0.8);
+    if (B.ext[b.kind] && B.ext[b.kind].lights) B.ext[b.kind].lights(b, cx, cy);
   };
+  B.shot = shot;
+  B.aim = aim;
 })();

@@ -334,9 +334,13 @@
     bestT: {},
     reach: 1,
     complete: false,
-    hard: false
+    hard: false,
+    up: {},
+    frags: [],
+    elites: 0
   });
   G.S = fresh();
+  G.freshState = fresh;
   const S = () => G.S;
   let summary = null,
     setPage = 'root',
@@ -389,6 +393,7 @@
 
   /* ---------- saving ---------- */
   const KEY = 'tanes-ascent-save-v1';
+  G.SAVE_KEY = KEY;
   const store = () => {
     try {
       return JSON.parse(localStorage.getItem(KEY) || '{}');
@@ -417,7 +422,10 @@
     'bestT',
     'reach',
     'complete',
-    'hard'
+    'hard',
+    'up',
+    'frags',
+    'elites'
   ];
   /* A save can be damaged (an old version, a hand-edited export, storage trouble). Repair it field by field instead of crashing on Continue. */
   const num = (v, lo, hi, dflt) => (typeof v === 'number' && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : dflt);
@@ -451,11 +459,16 @@
     if (o.reach < o.n) o.reach = o.n;
     o.complete = d.complete === true;
     o.ts = num(d.ts, 0, 1e15, 0);
+    o.up = {};
+    if (d.up && typeof d.up === 'object') for (const k in d.up) if (d.up[k] === true) o.up[k] = true;
+    o.frags = list(d.frags, a => Number.isInteger(a) && a >= 1 && a <= 13);
+    o.elites = Math.round(num(d.elites, 0, 1e6, 0));
     return o;
   };
   G.save = slot => {
     const s = S(),
       d = { ts: Date.now() };
+    if (s.rush) return false; // the guardian rush never touches real saves
     PERSIST.forEach(k => (d[k] = JSON.parse(JSON.stringify(s[k]))));
     try {
       const all = store() || {};
@@ -486,6 +499,26 @@
   };
 
   /* ---------- level flow ---------- */
+  const kindDone = (L, n, s) => {
+    const kind = L.b.boss || (n === 13 ? 'whiro' : null);
+    return !kind || s.bosses.includes(kind);
+  };
+  /* the goal of each heaven, shown as it begins */
+  const HEAVEN_GOAL = (n, L) => {
+    if (n === 13) return 'Face Whiro and bring the kete home.';
+    if (L.b.boss) return 'A guardian waits ahead. Reach it and win the way through.';
+    if (W.ABIL_AT[n]) return 'A shrine here holds a new gift. Find it, then reach the gate.';
+    return 'Find the gate to the next heaven. Secrets glow nearby.';
+  };
+  /* Whiro speaks to Tāne as he climbs */
+  const WHIRO_SAYS = {
+    2: 'You tore our parents apart, little brother. Every step you climb, I will be waiting.',
+    4: 'The storms answer to me now. Turn back while the forest still shelters you.',
+    6: 'The moon will not light your way. The guardians of these heavens are mine.',
+    8: 'Do you hear them? My army fills the sky between you and the kete.',
+    10: 'These heavens break before my army. Soon you will too.',
+    12: 'One heaven left. Come, then. I will take the kete from your hands myself.'
+  };
   G.loadLevel = (n, atCheck) => {
     const s = S();
     s.n = n;
@@ -535,8 +568,19 @@
         if (Math.abs(p.x + 3 - sx) < 4) p.lit = true;
       });
     }
+    if (atCheck && s.bossRetry && L.arena && !(kindDone(L, n, s))) {
+      sx = L.arena.x0 + 74; // just past the trigger: the fight starts again at once
+      sy = L.arena.floor - 23;
+    }
+    const retried = atCheck && s.bossRetry && L.arena;
+    s.bossRetry = false;
     W.P = W.newPlayer(sx, sy, s);
     W.P.safe = { x: sx, y: sy };
+    if (retried) G.after(20, () => G.toast('Back to the fight', 'Tāne rises at the arena. The guardian is waiting.'));
+    if (!atCheck) {
+      G.after(70, () => G.toast(G.BIOMES[n].name, HEAVEN_GOAL(n, L)));
+      if (WHIRO_SAYS[n]) G.after(330, () => G.toast('Whiro', WHIRO_SAYS[n]));
+    }
     hpTrail = lastHp = W.P.hp;
     const kind = L.b.boss || (n === 13 ? 'whiro' : null);
     if (kind && s.bosses.includes(kind)) {
@@ -544,6 +588,12 @@
       L.bossDone = true;
     }
     G.audio.setMood('h' + n, 2.5);
+    {
+      const BM = { ngarara: 'boss', moonkeeper: 'boss2', champion: 'boss3', pouakai: 'boss4', host: 'boss5', shadow: 'boss6' };
+      const bk = G.BIOMES[n] && G.BIOMES[n].boss;
+      G.audio.preloadScore(['h' + Math.min(13, n + 1), bk ? BM[bk] : n === 13 ? 'final' : null].filter(Boolean));
+      if (n === 13) G.audio.preloadScore(['final2', 'final3', 'e1']);
+    }
     G.audio.setBiome(n);
     G.audio.setRush(0);
     G.audio.setWhine(0);
@@ -607,11 +657,13 @@
     const next = S().n;
     summary = null;
     S().mode = 'cine-wait';
-    G.go(() => G.chapter(next, () => G.go(() => G.loadLevel(next, false))));
+    // an ad between heavens (Android app only); the journey carries on when it closes
+    G.ads.showInterstitial(() => G.go(() => G.chapter(next, () => G.go(() => G.loadLevel(next, false)))));
   };
   G.onPlayerDeath = () => {
     const s = S();
     if (s.mode !== 'play') return;
+    s.bossRetry = !!G.Boss.active; // quick retry: rise again at the arena, not the last pou
     if (s.lv) {
       s.lv.deaths++;
       if (s.lv.deaths === 4 && G.prefs.diff !== 'assist')
@@ -658,8 +710,7 @@
       G.prefs.toaUnlocked = true;
       savePrefs();
     }
-    G.endingSong = true;
-    G.audio.song('credits', true);
+    G.audio.setMood('e1', 2); // the ending cue plays over the ending; the credits song takes over for the credits
     s.complete = true;
     G.save('auto');
     G.after(78, () =>
@@ -698,6 +749,10 @@
   }
 
   /* ---------- menus ---------- */
+  /* extension points: extras.js adds menu items and whole screens here */
+  G.extMenu = { title: [], pause: [] };
+  G.extModes = {};
+  const extItems = k => G.extMenu[k].map(f => f()).filter(Boolean);
   const MENU = {
     title: () =>
       [
@@ -728,6 +783,7 @@
             loreSel = 0;
           }
         ],
+        ...extItems('title'),
         [
           'Settings',
           () => {
@@ -771,6 +827,7 @@
     },
     pause: () => [
       ['Resume', () => (S().mode = 'play')],
+      ...extItems('pause'),
       ['Restart from checkpoint', () => G.go(() => G.loadLevel(S().n, true))],
       [
         'Save journey',
@@ -872,6 +929,11 @@
           ['Difficulty  ◀ ' + dname[G.prefs.diff] + ' ▶', cycDiff, cycDiff],
           ['Progress bar and hints: ' + on('hints'), tog('hints')],
           ['Vibration (touch): ' + on('vibrate'), tog('vibrate')],
+          ['Charge light: ' + (G.prefs.holdToggle ? 'tap to start and release' : 'hold'), tog('holdToggle')],
+          ['Hold Strike for heavy (touch): ' + (G.prefs.holdHeavy === false ? 'off' : 'on'), () => {
+            G.prefs.holdHeavy = G.prefs.holdHeavy === false;
+            savePrefs();
+          }],
           back
         ];
       if (setPage === 'access')
@@ -997,6 +1059,32 @@
         ]
       ].filter(Boolean),
     summary: () => [['Continue the ascent', leaveSummary]],
+    refill: () => [
+      [
+        'Watch an ad: full health and mana',
+        () => {
+          const s = S();
+          s.mode = 'refill-wait';
+          G.ads.showRewarded(got => {
+            if (got) {
+              W.P.hp = s.maxHp;
+              W.P.mana = s.maxMana;
+              G.audio.sfx('heal');
+              G.fx.burst(W.P.x + 5, W.P.y + 10, '#f2c14e', 18, 2, { k: 'glow', g: 0 });
+            }
+            s.mode = 'play';
+            G.Boss.start(W.L.b.boss || 'whiro');
+          });
+        }
+      ],
+      [
+        'No thanks, fight now',
+        () => {
+          S().mode = 'play';
+          G.Boss.start(W.L.b.boss || 'whiro');
+        }
+      ]
+    ],
     crashed: () => [
       [
         'Reload from the last checkpoint',
@@ -1304,6 +1392,11 @@
       case 'crashed':
         runMenu(MENU.crashed());
         break;
+      case 'refill':
+        runMenu(MENU.refill());
+        break;
+      case 'refill-wait':
+        break;
       case 'lore': {
         const n = s.lore.length ? Math.max(...s.lore) : 0;
         const list = [...Object.keys(G.LORE).map(Number), 'kupu'];
@@ -1335,7 +1428,7 @@
       case 'bossintro': {
         const b = G.Boss.b;
         G.Boss.intro.t++;
-        const bx = (b.kind === 'moonkeeper' ? b.cx : b.x + b.w / 2) - VW / 2;
+        const bx = (b.cx != null ? b.cx : b.x + b.w / 2) - VW / 2;
         cam.x += (G.clamp(bx, b.A.x0, b.A.x1 - VW) - cam.x) * 0.06;
         cam.y += (G.clamp(b.A.floor - PH + 36, 0, W.L.H * T - PH) - cam.y) * 0.1;
         G.weather.update(t, cam.x, cam.y);
@@ -1350,6 +1443,8 @@
       case 'play':
         play();
         break;
+      default:
+        if (G.extModes[s.mode]) G.extModes[s.mode].update(s);
     }
   }
   function play() {
@@ -1386,12 +1481,26 @@
     W.updateEnemies();
     G.Boss.update();
     W.updateItems();
+    if (G.extTick) G.extTick();
     if (s.mode !== 'play') return;
     G.weather.update(t, cam.x, cam.y);
     G.fx.update();
     // boss trigger
     const L = W.L;
-    if (L.arena && !L.bossDone && !G.Boss.active && W.P.x > L.arena.x0 + 70) G.Boss.start(L.b.boss || 'whiro');
+    if (L.arena && !L.bossDone && !G.Boss.active && W.P.x > L.arena.x0 + 70) {
+      const P = W.P,
+        hurt = P.hp < s.maxHp || P.mana < s.maxMana;
+      if (G.ads.enabled && G.ads.rewardReady && hurt && !L.refillAsked) {
+        // offer a full refill for a rewarded ad (Android app only)
+        L.refillAsked = true;
+        P.vx = 0;
+        s.mode = 'refill';
+        menuSel = 0;
+        G.audio.sfx('popup');
+        return;
+      }
+      G.Boss.start(L.b.boss || 'whiro');
+    }
     if (G.Boss.active === false && L.arena && L.gate.open) L.bossDone = true;
     const [tx, ty] = camTarget();
     cam.x += (tx - cam.x) * 0.1;
@@ -1501,15 +1610,15 @@
     }
     G.txt(s.n === 1 ? '—' : String(s.n - 1).padStart(2, '0'), 345, PH + 22, { size: 6.5, font: 'mono', color: '#f2c14e', shadow: false });
     // abilities
-    ['wings', 'dash', 'shield', 'burst', 'spear'].forEach((a, i) => {
-      const x = 222 + i * 14,
-        y = PH + 26;
+    ['wings', 'dash', 'shield', 'burst', 'aka', 'spear', 'hau'].forEach((a, i) => {
+      const x = 222 + i * 10,
+        y = PH + 27;
       ctx.globalAlpha = s.ab.includes(a) ? 1 : 0.18;
-      ctx.drawImage(a === 'wings' ? G.kereruSprite(0).r : G.icon(a).r, x, y);
+      ctx.drawImage(a === 'wings' ? G.kereruSprite(0).r : G.icon(a).r, x, y, 10, 10);
       ctx.globalAlpha = 1;
       if (a === 'shield' && s.ab.includes(a) && P && P.shieldT > 0) {
         ctx.fillStyle = 'rgba(0,0,0,.6)';
-        ctx.fillRect(x, y + 12 - (P.shieldT / 600) * 12, 12, (P.shieldT / 600) * 12);
+        ctx.fillRect(x, y + 10 - (P.shieldT / 600) * 10, 10, (P.shieldT / 600) * 10);
       }
     });
     // kete + whatu-kura goals
@@ -1532,12 +1641,14 @@
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, VW, VH);
     const inWorld =
-      [
+      ([
         'play',
         'cine-wait',
         'pause',
         'popup',
         'bossintro',
+        'refill',
+        'refill-wait',
         'dead',
         'slots',
         'controls',
@@ -1546,7 +1657,7 @@
         'report',
         'summary',
         'crashed'
-      ].includes(s.mode) &&
+      ].includes(s.mode) || (G.extModes[s.mode] && G.extModes[s.mode].world)) &&
       W.L &&
       !(s.mode === 'slots' && prevMode === 'title') &&
       !(['lore', 'controls', 'sound', 'report'].includes(s.mode) && prevMode === 'title');
@@ -1640,6 +1751,7 @@
         drawMenu(MENU.pause(), VW / 2, 78, 170);
       }
       if (s.mode === 'popup') drawPopup();
+      if (G.extModes[s.mode] && G.extModes[s.mode].world) G.extModes[s.mode].draw(ctx, s, t);
       if (s.mode === 'dead' && deadT > 30)
         G.txt('TĀNE FALLS. HE RISES AGAIN.', VW / 2, 96, {
           size: 10,
@@ -1652,6 +1764,7 @@
     if (s.mode === 'title') {
       drawTitle();
     }
+    if (G.extModes[s.mode] && !G.extModes[s.mode].world) G.extModes[s.mode].draw(ctx, s, t);
     if (s.mode === 'heavens') {
       dim(0.85);
       G.txt('REVISIT A HEAVEN', VW / 2, 26, { size: 11, font: 'display', color: '#f2c14e', align: 'center' });
@@ -1734,6 +1847,12 @@
       });
     }
     if (s.mode === 'summary' && summary) drawSummary();
+    if (s.mode === 'refill' || s.mode === 'refill-wait') {
+      dim(0.6);
+      G.txt('A GUARDIAN WAITS', VW / 2, 70, { size: 11, font: 'display', color: '#f2c14e', align: 'center' });
+      G.txt('Rise to full health and mana before the fight?', VW / 2, 84, { size: 5, font: 'body', color: '#efe6d2', align: 'center' });
+      if (s.mode === 'refill') drawMenu(MENU.refill(), VW / 2, 104, 190);
+    }
     if (s.mode === 'crashed') {
       dim(0.9);
       G.txt('SOMETHING WENT WRONG', VW / 2, 64, { size: 13, font: 'display', color: '#c2452a', align: 'center' });
@@ -2340,6 +2459,90 @@
     }
     requestAnimationFrame(frame);
   }
+  /* menu helpers for extras.js */
+  G.ui = {
+    runMenu: items => runMenu(items),
+    drawMenu: (items, x, y, w, align, gap) => drawMenu(items, x, y, w, align, gap),
+    dim: a => dim(a),
+    backBtn: fn => backBtn(fn),
+    addHit: (x, y, w, h, fn, i) => addHit(x, y, w, h, fn, i),
+    savePrefs: () => savePrefs(),
+    get prevMode() {
+      return prevMode;
+    },
+    set prevMode(v) {
+      prevMode = v;
+    },
+    get sel() {
+      return menuSel;
+    },
+    set sel(v) {
+      menuSel = v;
+    },
+    get modeT() {
+      return modeT;
+    },
+    get cam() {
+      return cam;
+    }
+  };
+  /* SW Aotearoa studio ident: a short video before the title screen, once per launch. Tap or any key skips it.
+     It tries to play with sound; where the browser won't allow sound before a tap, it plays muted.
+     Automated test browsers skip it. */
+  G.studioIntro = done => {
+    const box = document.getElementById('studio'),
+      v = box && box.querySelector('video');
+    let ended = false;
+    const finish = () => {
+      if (ended) return;
+      ended = true;
+      clearTimeout(guard);
+      box.classList.add('out');
+      setTimeout(() => {
+        box.hidden = true;
+        try {
+          v.pause();
+          v.removeAttribute('src');
+          v.load();
+        } catch (e) {}
+      }, 500);
+      done();
+    };
+    if (!box || !v || navigator.webdriver) {
+      if (box) box.hidden = true;
+      return done();
+    }
+    box.hidden = false;
+    v.muted = !!(G.audio && G.audio.muted);
+    v.volume = Math.min(1, ((G.audio && G.audio.vol && G.audio.vol.sfx) || 0.8) * 1.1);
+    let guard = setTimeout(finish, 2500); // the video didn't start: don't hold the player at a blank screen
+    v.addEventListener('playing', () => {
+      clearTimeout(guard);
+      guard = setTimeout(finish, ((v.duration || 6) + 1) * 1000);
+      setTimeout(() => box.classList.add('ready'), 700);
+    });
+    v.addEventListener('ended', finish);
+    v.addEventListener('error', finish);
+    const skip = e => {
+      if (e) {
+        e.preventDefault();
+        e.stopImmediatePropagation(); // the skipping key must not also press a menu button
+      }
+      if (v.currentTime > 0.4 || v.paused) finish();
+    };
+    box.addEventListener('pointerdown', skip);
+    const keySkip = e => {
+      if (ended) return removeEventListener('keydown', keySkip, true);
+      skip(e);
+    };
+    addEventListener('keydown', keySkip, true);
+    const p = v.play();
+    if (p && p.catch)
+      p.catch(() => {
+        v.muted = true; // no sound allowed before a tap: show it silently
+        v.play().catch(finish);
+      });
+  };
   G.boot = () => {
     const go = () => {
       if (S().mode === 'boot') {
@@ -2348,14 +2551,21 @@
         G.audio.setBiome(0);
       }
     };
+    let fontsReady = false,
+      introDone = false;
+    const maybe = () => fontsReady && introDone && go();
     try {
       Promise.race([
         Promise.all(['700 20px Oswald', "500 20px 'IBM Plex Sans'", "700 20px 'IBM Plex Mono'"].map(f => document.fonts.load(f))),
         new Promise(r => setTimeout(r, 2500))
-      ]).then(go, go);
+      ]).then(
+        () => ((fontsReady = true), maybe()),
+        () => ((fontsReady = true), maybe())
+      );
     } catch (e) {
-      go();
+      fontsReady = true;
     }
+    G.studioIntro(() => ((introDone = true), maybe()));
     for (let i = 1; i <= 13; i++) setTimeout(() => G.buildBiome(i), i * 60);
     requestAnimationFrame(frame);
   };

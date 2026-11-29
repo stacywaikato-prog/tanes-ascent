@@ -1,5 +1,77 @@
 # Change log
 
+## 1.8.0-beta (30 November 2026)
+
+**SW Aotearoa studio ident.** A 6-second studio logo now plays before the title screen each time the game opens. Tap or press any key to skip it. It plays with sound where the device allows it (always in the Android app); otherwise it plays muted. The video is `media/studio-intro.mp4`, recut to landscape from the original 9:16 file.
+
+**A recorded score.** 27 tracks made with Suno now play in the game. The full list and Suno links are in `docs/SOUNDTRACK.md`.
+
+- **Opening:** three cues that follow the shots. Te Kore and Te Pō, then the separation (a tension loop while you push), then first light.
+- **Heavens:** one loop for each of the 13 heavens. It starts on the heaven's chapter card.
+- **Guardians:** a theme for each of the six guardians.
+- **Whiro:** three cues that change with his phases: The Elder Brother, Darkness Rises, and The Light Returns once Tāne carries Te Ao Mārama.
+- **Journey screen:** The Journey Map plays there. The heaven's music picks up where it left off when you close it.
+- **Ending:** Ngā Kete Come Home plays over the ending cinematic, then Stacy's credits song takes over for the credits.
+- **How it plays:** loops are cut on the beat with a baked crossfade so they repeat seamlessly. Tracks are levelled to match the title and credits songs, and the next heaven and its guardian are preloaded.
+- **Fallback:** the synth score only plays if a track can't load.
+- **Tests:** a new `tests/score.js` checks that every track decodes and that the music follows the game. It runs in CI.
+- **Not in the game yet:** the 7 stingers and 4 system loops are made and in the Suno workspace. They stay as synth sounds until Suno's download allowance renews on 16 December.
+
+## 1.7.0-beta (30 November 2026)
+
+Everything from the audit that didn't need testers, recordings or new cultural content.
+
+**Guardians**
+- Three new guardian fights, making seven in all:
+  - Pouākai (Rangi Tuatoru): circles, then dives. Strike it while it's grounded.
+  - The Hollow Host (Rangi Tuawhitu): five wairua, but only one is the heart. Get close, or strike a decoy, to see it.
+  - Shadow Tāne (Rangi Tuangahuru): dashes, dark bolts and leaps. It parries light strikes from the front.
+- Each new guardian has its own theme and sounds.
+
+**Abilities**
+- Aka Vine (Rangi Tuaono): press up in mid-air to pull yourself to a vine or ledge above.
+- Breath of Hau (Rangi Tuaiwa): hold jump while falling to glide.
+- Strengthen gifts: spend feathers to upgrade six abilities (Swift Dash, Deep Shield, Wide Burst, Long Vine, Twin Spear, Strong Hau).
+
+**Enemies and the world**
+- Elite creatures from Rangi Tuatoru on: tougher, marked in red and gold, and drop more.
+- Mixed groups from Rangi Tuawhā on: flyers now cover ground fighters.
+- Hidden light platforms (from Rangi Tuarua): charged light or a burst reveals them, each with a reward.
+- Dark zones (from Rangi Tuaono): Whiro's breath drains mana until you clear it with charged light or a burst.
+- Whiro's darkness creeps in Rangi Tuaiwa to Tekau-mā-tahi. Lighting pou pushes it back.
+
+**Side content**
+- A side trial in every heaven from Rangi Tuatahi to Tekau-mā-tahi. Win it for a kete fragment (11 in all).
+- 20 achievements, kept across journeys.
+- Cosmetics: six cloak colours and five dash-trail colours, unlocked by achievements.
+- Guardian rush (after the climb is finished): six guardians back to back, with a best time. It never touches your saves.
+
+**Menus and presentation**
+- Journey screen (pause menu): heaven map, gift upgrades, achievements and cosmetics. From the title screen: achievements, cosmetics and the rush.
+- A short climb scene between heavens. It's skipped when reduced motion is on.
+
+**Controls and accessibility**
+- Tap-to-toggle charging, for players who can't hold a button (Settings → Gameplay).
+- On touch, holding Strike gives a heavy strike (Settings → Gameplay, on by default).
+
+**Tests**
+- New `tests/guardians.js` fights each new guardian.
+- New `tests/extras.js` (18 checks) covers the rest of the above.
+- Both run in CI.
+
+## 1.6.0-beta — 30 November 2026: ads and design-audit improvements
+
+- **Ads in the Android app (Google AdMob):** an ad plays between heavens, after the heaven summary. Before each boss, if Tāne is hurt or low on mana, the player can watch an ad for a full refill or fight straight away. No ads in the browser build. Uses Google's test IDs until the real ones go in; see `docs/ADS_SETUP.md`.
+- **Consent:** players in Europe and the UK see Google's consent prompt before ads load.
+- **Privacy policy** rewritten for ads.
+- **Boss quick-retry:** dying in a boss fight brings Tāne back at the arena, and the fight starts again at once. No walk back from the last pou.
+- **Heaven goals:** each heaven opens with a short goal: the shrine, the gate, the guardian or Whiro.
+- **Whiro speaks:** a line from Whiro every second heaven as Tāne climbs.
+- **Star Spear foothold:** a charged Star Spear that hits a wall sticks there as a one-way ledge for about six seconds (two at most, not during boss fights).
+- **Secret hints:** gold motes rise from a hidden secret when Tāne is near, even through rock.
+- **Cultural review complete:** the README and review record now say the content is reviewed and accepted by the cultural lead.
+- **Tests:** new `tests/features.js` with 13 checks for all of the above, including a fake AdMob.
+
 ## 1.5.0-beta — 29 November 2026: audit follow-through
 
 - **More enemies in the quiet heavens:** pekapeka from Whiro's army now fly over the path in Rangi Tuarima (2), Tuawhitu (3) and Tuawaru (3). These heavens had 0–1 enemies.

@@ -4,4 +4,6 @@
     <string name="title_activity_main">Tāne\'s Ascent</string>
     <string name="package_name">nz.tanesascent.game</string>
     <string name="custom_url_scheme">nz.tanesascent.game</string>
+    <!-- BEFORE RELEASE: replace with your AdMob app id (admob.google.com). This is Google's test id. -->
+    <string name="admob_app_id">ca-app-pub-3940256099942544~3347511713</string>
 </resources>

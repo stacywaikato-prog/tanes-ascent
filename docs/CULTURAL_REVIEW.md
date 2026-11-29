@@ -1,5 +1,7 @@
 # Cultural review pack
 
+**Status: complete (30 November 2026).** Stacy, the game's Māori cultural lead, who grew up hearing this story, has reviewed and accepted every line, name and depiction below. The questions and tables are kept as a record.
+
 This file collects every line of story, lore and Māori language in Tāne's Ascent so a reviewer can read it in one place, without playing the game.
 
 **Who should review it:** someone who holds these kōrero, such as a kaumātua, an iwi education contact or a Māori cultural advisor. Pay them for their time.

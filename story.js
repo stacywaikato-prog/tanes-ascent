@@ -135,6 +135,7 @@
     if (!s) return;
     C.t++;
     if (s.sfx && C.t === 1) G.audio.sfx(s.sfx);
+    if (s.mood && C.t === 1) G.audio.setMood(s.mood, s.moodFade || 1.5);
     if (s.text && C.t % 4 === 0 && C.t / 1.2 < s.text.length) G.audio.sfx('tick', 0.6);
     if (G.tap('pause') || G.tap('back')) {
       C.finish();
@@ -335,6 +336,7 @@
       [
         {
           dur: 300,
+          mood: 'o1',
           text: 'Before the world of light, there was Te Pō, the long night.',
           draw: (ctx, t) => {
             grad(ctx, '#020104', '#08040c');
@@ -359,6 +361,7 @@
         {
           dur: 99999,
           hold: true,
+          mood: 'o2',
           text: 'Tāne lay on his back, set his feet against his father, and pushed.',
           draw: (ctx, t) => {
             const k = G.clamp(C.push || 0, 0, 1),
@@ -393,6 +396,8 @@
         {
           dur: 300,
           text: 'Light flooded in. Te Ao Mārama, the world of light, had begun.',
+          mood: 'o3',
+          moodFade: 0.6,
           sfx: 'treasure',
           draw: (ctx, t, k) => {
             grad(ctx, G.mix('#fff6dc', '#4a8acc', k), G.mix('#ffffff', '#a8d070', k));
@@ -465,11 +470,51 @@
     );
 
   /* ================= CHAPTER ================= */
+  /* the climb between heavens: Tāne goes up a vine through the cloud layer into the next sky */
+  const climbShot = n => ({
+    dur: 130,
+    full: true,
+    sfx: 'climbup',
+    draw: (ctx, t, k) => {
+      const lo = Math.min(1, (n - 1) / 12),
+        g = ctx.createLinearGradient(0, 0, 0, G.VH);
+      g.addColorStop(0, `rgb(${20 + lo * 200},${18 + lo * 150},${40 + lo * 40})`);
+      g.addColorStop(1, '#05030a');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, VW, G.VH);
+      for (let i = 0; i < 40; i++) {
+        const x = (i * 97) % VW,
+          y = ((i * 53 + t * (0.4 + (i % 3) * 0.3)) % (G.VH + 20)) - 10;
+        ctx.fillStyle = `rgba(255,246,220,${0.15 + (i % 4) * 0.08})`;
+        ctx.fillRect(x, y, 1, 1 + (i % 3));
+      }
+      for (let i = 0; i < 7; i++) {
+        const y = ((i * 41 + t * 1.6) % (G.VH + 80)) - 40,
+          x = (i * 71) % VW;
+        ctx.fillStyle = 'rgba(230,226,240,.12)';
+        ctx.beginPath();
+        ctx.ellipse(x, y, 60, 10, 0, 0, 7);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#2a4a26';
+      ctx.fillRect(VW / 2 + 2, 0, 3, G.VH);
+      for (let y = (t * 1.6) % 12; y < G.VH; y += 12) ctx.fillRect(VW / 2 + (y % 24 < 12 ? -1 : 5), y, 3, 2);
+      const sp = G.tane('climb', Math.floor(t / 7) % 4),
+        ty = G.VH * 0.62 - k * 30;
+      ctx.drawImage(sp.r, Math.round(VW / 2 - 21), Math.round(ty - 24));
+      const a = Math.min(1, t / 20, (130 - t) / 20);
+      ctx.fillStyle = `rgba(0,0,0,${1 - a})`;
+      ctx.fillRect(0, 0, VW, G.VH);
+    }
+  });
   G.chapter = (n, done) => {
     const b = G.buildBiome(n);
     const shots = [
       { dur: 300, title: b.name.toUpperCase() + ' · ' + b.sub, text: G.CHAPTER[n], draw: (ctx, t) => vignette(ctx, n, t, n * 60) }
     ];
+    if (n >= 2 && !(G.prefs && G.prefs.calm)) shots.unshift(climbShot(n));
+    shots[0].mood = 'h' + n; // the heaven's theme begins on its chapter card
+    G.audio.preloadScore(['h' + n]);
     C.play(shots, done);
   };
 
@@ -626,7 +671,11 @@
         }
       }
     ];
-    C.play(shots, () => G.credits(done));
+    C.play(shots, () => {
+      G.endingSong = true;
+      G.audio.song('credits', true);
+      G.credits(done);
+    });
   };
   G.credits = done => {
     /* The credits roll as Stacy's credits song plays: the camera drifts down through all twelve heavens to
