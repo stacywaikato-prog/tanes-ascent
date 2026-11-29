@@ -1,5 +1,47 @@
 # Change log
 
+## 1.7.0-beta (30 November 2026)
+
+Everything from the audit that didn't need testers, recordings or new cultural content.
+
+**Guardians**
+- Three new guardian fights, making seven in all:
+  - Pouākai (Rangi Tuatoru): circles, then dives. Strike it while it's grounded.
+  - The Hollow Host (Rangi Tuawhitu): five wairua, but only one is the heart. Get close, or strike a decoy, to see it.
+  - Shadow Tāne (Rangi Tuangahuru): dashes, dark bolts and leaps. It parries light strikes from the front.
+- Each new guardian has its own theme and sounds.
+
+**Abilities**
+- Aka Vine (Rangi Tuaono): press up in mid-air to pull yourself to a vine or ledge above.
+- Breath of Hau (Rangi Tuaiwa): hold jump while falling to glide.
+- Strengthen gifts: spend feathers to upgrade six abilities (Swift Dash, Deep Shield, Wide Burst, Long Vine, Twin Spear, Strong Hau).
+
+**Enemies and the world**
+- Elite creatures from Rangi Tuatoru on: tougher, marked in red and gold, and drop more.
+- Mixed groups from Rangi Tuawhā on: flyers now cover ground fighters.
+- Hidden light platforms (from Rangi Tuarua): charged light or a burst reveals them, each with a reward.
+- Dark zones (from Rangi Tuaono): Whiro's breath drains mana until you clear it with charged light or a burst.
+- Whiro's darkness creeps in Rangi Tuaiwa to Tekau-mā-tahi. Lighting pou pushes it back.
+
+**Side content**
+- A side trial in every heaven from Rangi Tuatahi to Tekau-mā-tahi. Win it for a kete fragment (11 in all).
+- 20 achievements, kept across journeys.
+- Cosmetics: six cloak colours and five dash-trail colours, unlocked by achievements.
+- Guardian rush (after the climb is finished): six guardians back to back, with a best time. It never touches your saves.
+
+**Menus and presentation**
+- Journey screen (pause menu): heaven map, gift upgrades, achievements and cosmetics. From the title screen: achievements, cosmetics and the rush.
+- A short climb scene between heavens. It's skipped when reduced motion is on.
+
+**Controls and accessibility**
+- Tap-to-toggle charging, for players who can't hold a button (Settings → Gameplay).
+- On touch, holding Strike gives a heavy strike (Settings → Gameplay, on by default).
+
+**Tests**
+- New `tests/guardians.js` fights each new guardian.
+- New `tests/extras.js` (18 checks) covers the rest of the above.
+- Both run in CI.
+
 ## 1.6.0-beta — 30 November 2026: ads and design-audit improvements
 
 - **Ads in the Android app (Google AdMob):** an ad plays between heavens, after the heaven summary. Before each boss, if Tāne is hurt or low on mana, the player can watch an ad for a full refill or fight straight away. No ads in the browser build. Uses Google's test IDs until the real ones go in; see `docs/ADS_SETUP.md`.

@@ -637,10 +637,11 @@
     }
   }
   G.tane = (pose, f = 0, gold = false) => {
-    const key = 'tane:' + pose + ':' + f + ':' + (gold ? 1 : 0);
+    const ck = !gold && G.cloak ? G.cloak.id : '';
+    const key = 'tane:' + pose + ':' + f + ':' + (gold ? 1 : 0) + ck;
     return G.sprite(key, 48, 48, px => {
       const P = poseOf(pose, f),
-        C = gold ? PAL.gold : PAL.normal;
+        C = gold ? PAL.gold : ck ? Object.assign({}, PAL.normal, G.cloak.pal) : PAL.normal;
       if (!P.rot) paintTane(px, P, C);
       else {
         const tmp = new G.PX(48, 48);
@@ -1691,6 +1692,18 @@
               ],
               '#f2c14e'
             );
+            break;
+          case 'aka':
+            px.l(2, 1, 4, 11, '#4a8a3a', 2);
+            px.l(4, 6, 10, 2, '#7fd36a', 1);
+            px.p(10, 2, '#9ae07a');
+            px.p(6, 4, '#9ae07a');
+            px.p(3, 8, '#9ae07a');
+            break;
+          case 'hau':
+            for (let i = 0; i < 3; i++) px.l(1 + i, 3 + i * 3, 9 - i, 3 + i * 3, '#dff4ff', 1);
+            px.p(10, 2, '#ffffff');
+            px.p(9, 8, '#ffffff');
             break;
           case 'feather':
           case 'relic':

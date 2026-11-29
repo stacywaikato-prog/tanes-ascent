@@ -334,9 +334,13 @@
     bestT: {},
     reach: 1,
     complete: false,
-    hard: false
+    hard: false,
+    up: {},
+    frags: [],
+    elites: 0
   });
   G.S = fresh();
+  G.freshState = fresh;
   const S = () => G.S;
   let summary = null,
     setPage = 'root',
@@ -389,6 +393,7 @@
 
   /* ---------- saving ---------- */
   const KEY = 'tanes-ascent-save-v1';
+  G.SAVE_KEY = KEY;
   const store = () => {
     try {
       return JSON.parse(localStorage.getItem(KEY) || '{}');
@@ -417,7 +422,10 @@
     'bestT',
     'reach',
     'complete',
-    'hard'
+    'hard',
+    'up',
+    'frags',
+    'elites'
   ];
   /* A save can be damaged (an old version, a hand-edited export, storage trouble). Repair it field by field instead of crashing on Continue. */
   const num = (v, lo, hi, dflt) => (typeof v === 'number' && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : dflt);
@@ -451,11 +459,16 @@
     if (o.reach < o.n) o.reach = o.n;
     o.complete = d.complete === true;
     o.ts = num(d.ts, 0, 1e15, 0);
+    o.up = {};
+    if (d.up && typeof d.up === 'object') for (const k in d.up) if (d.up[k] === true) o.up[k] = true;
+    o.frags = list(d.frags, a => Number.isInteger(a) && a >= 1 && a <= 13);
+    o.elites = Math.round(num(d.elites, 0, 1e6, 0));
     return o;
   };
   G.save = slot => {
     const s = S(),
       d = { ts: Date.now() };
+    if (s.rush) return false; // the guardian rush never touches real saves
     PERSIST.forEach(k => (d[k] = JSON.parse(JSON.stringify(s[k]))));
     try {
       const all = store() || {};
@@ -731,6 +744,10 @@
   }
 
   /* ---------- menus ---------- */
+  /* extension points: extras.js adds menu items and whole screens here */
+  G.extMenu = { title: [], pause: [] };
+  G.extModes = {};
+  const extItems = k => G.extMenu[k].map(f => f()).filter(Boolean);
   const MENU = {
     title: () =>
       [
@@ -761,6 +778,7 @@
             loreSel = 0;
           }
         ],
+        ...extItems('title'),
         [
           'Settings',
           () => {
@@ -804,6 +822,7 @@
     },
     pause: () => [
       ['Resume', () => (S().mode = 'play')],
+      ...extItems('pause'),
       ['Restart from checkpoint', () => G.go(() => G.loadLevel(S().n, true))],
       [
         'Save journey',
@@ -905,6 +924,11 @@
           ['Difficulty  ◀ ' + dname[G.prefs.diff] + ' ▶', cycDiff, cycDiff],
           ['Progress bar and hints: ' + on('hints'), tog('hints')],
           ['Vibration (touch): ' + on('vibrate'), tog('vibrate')],
+          ['Charge light: ' + (G.prefs.holdToggle ? 'tap to start and release' : 'hold'), tog('holdToggle')],
+          ['Hold Strike for heavy (touch): ' + (G.prefs.holdHeavy === false ? 'off' : 'on'), () => {
+            G.prefs.holdHeavy = G.prefs.holdHeavy === false;
+            savePrefs();
+          }],
           back
         ];
       if (setPage === 'access')
@@ -1399,7 +1423,7 @@
       case 'bossintro': {
         const b = G.Boss.b;
         G.Boss.intro.t++;
-        const bx = (b.kind === 'moonkeeper' ? b.cx : b.x + b.w / 2) - VW / 2;
+        const bx = (b.cx != null ? b.cx : b.x + b.w / 2) - VW / 2;
         cam.x += (G.clamp(bx, b.A.x0, b.A.x1 - VW) - cam.x) * 0.06;
         cam.y += (G.clamp(b.A.floor - PH + 36, 0, W.L.H * T - PH) - cam.y) * 0.1;
         G.weather.update(t, cam.x, cam.y);
@@ -1414,6 +1438,8 @@
       case 'play':
         play();
         break;
+      default:
+        if (G.extModes[s.mode]) G.extModes[s.mode].update(s);
     }
   }
   function play() {
@@ -1450,6 +1476,7 @@
     W.updateEnemies();
     G.Boss.update();
     W.updateItems();
+    if (G.extTick) G.extTick();
     if (s.mode !== 'play') return;
     G.weather.update(t, cam.x, cam.y);
     G.fx.update();
@@ -1578,15 +1605,15 @@
     }
     G.txt(s.n === 1 ? '—' : String(s.n - 1).padStart(2, '0'), 345, PH + 22, { size: 6.5, font: 'mono', color: '#f2c14e', shadow: false });
     // abilities
-    ['wings', 'dash', 'shield', 'burst', 'spear'].forEach((a, i) => {
-      const x = 222 + i * 14,
-        y = PH + 26;
+    ['wings', 'dash', 'shield', 'burst', 'aka', 'spear', 'hau'].forEach((a, i) => {
+      const x = 222 + i * 10,
+        y = PH + 27;
       ctx.globalAlpha = s.ab.includes(a) ? 1 : 0.18;
-      ctx.drawImage(a === 'wings' ? G.kereruSprite(0).r : G.icon(a).r, x, y);
+      ctx.drawImage(a === 'wings' ? G.kereruSprite(0).r : G.icon(a).r, x, y, 10, 10);
       ctx.globalAlpha = 1;
       if (a === 'shield' && s.ab.includes(a) && P && P.shieldT > 0) {
         ctx.fillStyle = 'rgba(0,0,0,.6)';
-        ctx.fillRect(x, y + 12 - (P.shieldT / 600) * 12, 12, (P.shieldT / 600) * 12);
+        ctx.fillRect(x, y + 10 - (P.shieldT / 600) * 10, 10, (P.shieldT / 600) * 10);
       }
     });
     // kete + whatu-kura goals
@@ -1609,7 +1636,7 @@
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, VW, VH);
     const inWorld =
-      [
+      ([
         'play',
         'cine-wait',
         'pause',
@@ -1625,7 +1652,7 @@
         'report',
         'summary',
         'crashed'
-      ].includes(s.mode) &&
+      ].includes(s.mode) || (G.extModes[s.mode] && G.extModes[s.mode].world)) &&
       W.L &&
       !(s.mode === 'slots' && prevMode === 'title') &&
       !(['lore', 'controls', 'sound', 'report'].includes(s.mode) && prevMode === 'title');
@@ -1719,6 +1746,7 @@
         drawMenu(MENU.pause(), VW / 2, 78, 170);
       }
       if (s.mode === 'popup') drawPopup();
+      if (G.extModes[s.mode] && G.extModes[s.mode].world) G.extModes[s.mode].draw(ctx, s, t);
       if (s.mode === 'dead' && deadT > 30)
         G.txt('TĀNE FALLS. HE RISES AGAIN.', VW / 2, 96, {
           size: 10,
@@ -1731,6 +1759,7 @@
     if (s.mode === 'title') {
       drawTitle();
     }
+    if (G.extModes[s.mode] && !G.extModes[s.mode].world) G.extModes[s.mode].draw(ctx, s, t);
     if (s.mode === 'heavens') {
       dim(0.85);
       G.txt('REVISIT A HEAVEN', VW / 2, 26, { size: 11, font: 'display', color: '#f2c14e', align: 'center' });
@@ -2425,6 +2454,33 @@
     }
     requestAnimationFrame(frame);
   }
+  /* menu helpers for extras.js */
+  G.ui = {
+    runMenu: items => runMenu(items),
+    drawMenu: (items, x, y, w, align, gap) => drawMenu(items, x, y, w, align, gap),
+    dim: a => dim(a),
+    backBtn: fn => backBtn(fn),
+    addHit: (x, y, w, h, fn, i) => addHit(x, y, w, h, fn, i),
+    savePrefs: () => savePrefs(),
+    get prevMode() {
+      return prevMode;
+    },
+    set prevMode(v) {
+      prevMode = v;
+    },
+    get sel() {
+      return menuSel;
+    },
+    set sel(v) {
+      menuSel = v;
+    },
+    get modeT() {
+      return modeT;
+    },
+    get cam() {
+      return cam;
+    }
+  };
   G.boot = () => {
     const go = () => {
       if (S().mode === 'boot') {

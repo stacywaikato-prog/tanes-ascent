@@ -192,6 +192,7 @@
     L().gate.open = true;
     L().enemies = [];
     B.end();
+    if (G.onGuardianDown && G.onGuardianDown(b.kind)) return;
     if (b.kind === 'whiro') {
       G.startEnding();
       return;

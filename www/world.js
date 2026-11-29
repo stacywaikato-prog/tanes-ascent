@@ -705,7 +705,7 @@
     amb: ['stalk'],
     heavy: ['warrior', 'guard', 'guardC']
   };
-  const ABIL_AT = { 2: 'wings', 3: 'dash', 5: 'shield', 6: 'burst', 9: 'spear' };
+  const ABIL_AT = { 2: 'wings', 3: 'dash', 5: 'shield', 6: 'burst', 7: 'aka', 9: 'spear', 10: 'hau' };
   W.ABIL_AT = ABIL_AT;
   G.ABIL = {
     wings: { name: 'Kerer\u016b Lift', text: 'The kerer\u016b you freed lifts you. Press {jump} again in mid-air.' },
@@ -715,7 +715,9 @@
     spear: {
       name: 'Star Spear',
       text: 'The light the birds carried back, made sharp. Hold {light} to charge a spear that pierces every foe and sticks in walls as a foothold.'
-    }
+    },
+    aka: { name: 'Aka Vine', text: 'A vine of aka answers your hand. In mid-air, press {up} to pull yourself to a vine or ledge above.' },
+    hau: { name: 'Breath of Hau', text: 'The wind carries you. Hold {jump} while falling to glide.' }
   };
 
   /* ================= LEVEL GENERATION ================= */
@@ -894,7 +896,14 @@
                   while (yy > 0 && yy > Y - 9 && !g[yy][X]) yy--;
                   anc = g[yy] && g[yy][X] ? (yy + 1) * T : wy - 60;
                 }
-                L.enemies.push(W.mkEnemy(type, wx, wy, n, anc));
+                const e = W.mkEnemy(type, wx, wy, n, anc);
+                if (n >= 4 && r() < 0.08 + n * 0.012) W.makeElite(e); // elites: tougher, marked in red-gold
+                L.enemies.push(e);
+                // mixed groups from Rangi Tuawhā on: a flyer covers a ground fighter
+                if (n >= 5 && cat === 'ground' && r() < 0.2) {
+                  const fl = b.enemies.filter(x => CAT.fly.includes(x) && x !== 'mos');
+                  if (fl.length) L.enemies.push(W.mkEnemy(fl[Math.floor(r() * fl.length)], wx + 24, wy - 44, n));
+                }
               }
             }
           }
@@ -949,6 +958,7 @@
     }
     // updraft labelling only in updraft biomes
     if (!b.updraft) L.updrafts = [];
+    if (W.extGen) W.extGen(L, n, S, b);
     L.secrets = L.items.filter(it => it.id).map(it => it.id);
     L.items = L.items.filter(it => !it.id || !S.got.includes(it.id));
     return L;
@@ -1037,6 +1047,15 @@
       e.y = e.anchor;
       e.st = 'lurk';
     }
+    return e;
+  };
+
+  W.makeElite = e => {
+    e.elite = 1;
+    e.hp = Math.round(e.hp * 2.4) + 1;
+    e.dmg = Math.round(e.dmg * 1.25);
+    e.sp *= 1.15;
+    e.pts *= 3;
     return e;
   };
 
@@ -1171,7 +1190,7 @@
     if (P.inv > 0 || S.mode !== 'play') return false;
     if (P.st === 'roll' && P.roll > 3 && P.roll < 17) return false;
     if (S.ab.includes('shield') && P.shieldT <= 0 && !opts.unblockable) {
-      P.shieldT = 600;
+      P.shieldT = G.S.up && G.S.up.shield ? 420 : 600;
       P.inv = 40;
       G.audio.sfx('shield');
       G.fx.burst(P.x + 5, P.y + 10, '#7fd36a', 16, 2.4);
@@ -1262,6 +1281,39 @@
       G.plog && G.plog.add('error', { msg: 'non-finite player state; restored', n: S.n });
     } else if (P.on) P.good = { x: P.x, y: P.y };
     const ax = b('left') && b('right') ? G.lastDir || 0 : (b('left') ? -1 : 0) + (b('right') ? 1 : 0);
+    // accessibility: tap-to-toggle charging, and (on touch) hold Strike for a heavy strike
+    if (G.prefs.holdToggle && tp('light') && !b('down')) W.latch = !W.latch;
+    if (!G.prefs.holdToggle) W.latch = false;
+    P.atkHold = G.prefs.holdHeavy !== false && G.input.last === 'touch' && b('attack') ? (P.atkHold || 0) + 1 : 0;
+    // Aka Vine: pull up to a vine or ledge above
+    if (P.akaT > 0) {
+      P.akaT--;
+      if (P.akaT === 0) P.aka = null;
+    }
+    if (ab('aka') && tp('up') && !P.on && !vineAt(P) && !P.atk) {
+      const t0x = Math.floor((P.x + 5) / T),
+        t0y = Math.floor(P.y / T);
+      let best = null;
+      for (let dy = 1; dy <= (S.up && S.up.aka ? 10 : 7); dy++)
+        for (let dx = -3; dx <= 3; dx++) {
+          const v = W.tile(t0x + dx, t0y - dy);
+          if ((v === 4 || v === 2) && W.tile(t0x + dx, t0y - dy - 1) !== 1) {
+            const d = dx * dx + dy * dy * 0.6 - (Math.sign(dx) === P.face ? 1 : 0);
+            if (!best || d < best.d) best = { d, x: (t0x + dx) * T + 8, y: (t0y - dy) * T + (v === 2 ? 0 : 8) };
+          }
+        }
+      if (best) {
+        const dx = best.x - (P.x + 5),
+          dy = best.y - 6 - P.y;
+        P.vx = G.clamp(dx * 0.09, -3, 3);
+        P.vy = Math.max(-7.4, dy * 0.12 - 2.2);
+        P.aka = { x: best.x, y: best.y };
+        P.akaT = 14;
+        P.jumps = 0;
+        G.audio.sfx('aka', 1, { x: P.x });
+        G.fx.burst(best.x, best.y, '#7fd36a', 8, 1.5);
+      }
+    }
     if (P.inv > 0) P.inv--;
     if (P.cd > 0) P.cd--;
     if (P.rollCd > 0) P.rollCd--;
@@ -1368,7 +1420,7 @@
     }
     if (P.st === 'dash') {
       P.stT--;
-      P.vx = P.face * 4.6;
+      P.vx = P.face * (G.S.up && G.S.up.dash ? 5.6 : 4.6);
       P.vy = 0;
       moveX(P);
       G.audio.setRush(1);
@@ -1436,6 +1488,14 @@
     if (!lifted) {
       const apex = Math.abs(P.vy) < 1 && b('jump') && !P.wallDir;
       P.vy = Math.min(P.vy + (P.vy < 0 && !b('jump') ? 0.5 : apex ? 0.16 : P.vy > 0 ? 0.42 : 0.28), P.wallDir ? 1.2 : 6.2);
+    }
+    // Breath of Hau: hold jump while falling to glide
+    P.gliding = false;
+    if (ab('hau') && !P.on && !P.wallDir && P.vy > 0.8 && b('jump') && !P.atk && !lifted) {
+      P.vy = S.up && S.up.hau ? 0.5 : 0.8;
+      P.gliding = true;
+      if (Math.random() < 0.35) G.fx.add({ x: P.x + 5 - P.face * 6 + (Math.random() - 0.5) * 10, y: P.y + 4, vx: -P.face * 0.6, vy: -0.2, c: '#dff4ff', life: 18, k: 'glow', s: 1 });
+      if ((P.glT = (P.glT || 0) + 1) % 24 === 1) G.audio.sfx('glide', 0.6, { x: P.x });
     }
     if (P.wallDir && !P.wasWall) G.audio.sfx('wallhit');
     if (P.wallDir && (P.scT = (P.scT || 0) + 1) % 9 === 0) G.audio.sfx('scrape');
@@ -1613,7 +1673,7 @@
       }
       return;
     }
-    const hv = tp('heavy') && P.on;
+    const hv = (tp('heavy') || P.atkHold === 18) && P.on;
     if ((tp('attack') || hv) && P.st === 'crouch' && P.on && setH(P, 22)) P.st = 'normal'; // down + strike: stand into a heavy strike
     if ((tp('attack') || hv) && P.st !== 'crouch') {
       if (!P.on) {
@@ -1635,18 +1695,20 @@
       return;
     }
     // light powers
-    if ((b('light') || tp('burst')) && !W.noLight) {
+    if (((G.prefs.holdToggle ? W.latch : b('light')) || tp('burst')) && !W.noLight) {
       if (tp('burst') && !ab('burst')) return;
       if (((b('down') && tp('light')) || tp('burst')) && ab('burst') && !P.charge) {
-        if (P.mana >= 40 || P.power) {
-          if (!P.power) P.mana -= 40;
+        const bc = S.up && S.up.burst ? 30 : 40,
+          bw = S.up && S.up.burst ? 1.35 : 1;
+        if (P.mana >= bc || P.power) {
+          if (!P.power) P.mana -= bc;
           G.audio.sfx('burst');
           G.shake(6);
           G.fx.ring(P.x + 5, P.y + 11, '#7fe6f0', 70, 24);
           G.fx.ring(P.x + 5, P.y + 11, '#ffffff', 50, 18);
           G.fx.burst(P.x + 5, P.y + 11, '#7fe6f0', 40, 4, { k: 'glow', g: 0 });
           W.hitEnemies(
-            { x: P.x - 60, y: P.y - 50, w: 130, h: 120 },
+            { x: P.x + 5 - 65 * bw, y: P.y + 11 - 60 * bw, w: 130 * bw, h: 120 * bw },
             4 * (P.power ? 2 : 1),
             { hit: new Set() },
             { heavy: true, burst: true }
@@ -1801,6 +1863,7 @@
     e.hp -= dmg;
     e.flash = 8;
     e.kb = (o.dir || Math.sign(e.x - P.x) || 1) * (o.heavy ? 3 : 1.6);
+    if (e.elite) e.kb *= 0.5; // elites hold their ground
     G.audio.sfx(crit ? 'crit' : e.type === 'guard' ? 'stonehit' : 'hit', 1, { x: e.x });
     G.fx.burst(e.x + e.w / 2, e.y + e.h / 2, '#fff1c0', 7, 2.2);
     if (crit) {
@@ -1826,6 +1889,15 @@
         2.8
       );
       G.fx.burst(e.x + e.w / 2, e.y + e.h / 2, '#fff1c0', 6, 1.5, { k: 'glow', g: -0.02 });
+      if (e.elite) {
+        G.S.elites = (G.S.elites || 0) + 1;
+        G.fx.text(e.x + e.w / 2, e.y - 10, 'ELITE', '#ff8a4a');
+        G.fx.ring(e.x + e.w / 2, e.y + e.h / 2, '#ff8a4a', 26);
+        W.L.items.push({ k: 'mana', x: e.x + e.w / 2 - 14, y: e.y, w: 12, h: 12, vy: -2.4, drop: true, ph: 0 });
+        W.L.items.push({ k: 'kumara', x: e.x + e.w / 2 + 2, y: e.y, w: 12, h: 12, vy: -2.4, drop: true, ph: 0 });
+        if (G.onElite) G.onElite();
+        if (G.achieve) G.achieve('elite');
+      }
       if (Math.random() < 0.35) W.L.items.push({ k: 'mana', x: e.x + e.w / 2 - 6, y: e.y, w: 12, h: 12, vy: -2, drop: true, ph: 0 });
       if (Math.random() < 0.08) W.L.items.push({ k: 'kumara', x: e.x + e.w / 2 - 6, y: e.y, w: 12, h: 12, vy: -2, drop: true, ph: 0 });
     }
@@ -2260,12 +2332,12 @@
             ty = Math.floor((bl.y + bl.h / 2) / T);
           if (ty > 0 && ty < L.H && tx > 0 && tx < L.W && L.g[ty][tx] === 0) {
             L.spearPlats = (L.spearPlats || []).filter(sp => sp.life > 0);
-            if (L.spearPlats.length >= 2) {
+            if (L.spearPlats.length >= (G.S.up && G.S.up.spear ? 3 : 2)) {
               const old = L.spearPlats.shift();
               if (L.g[old.ty][old.tx] === 2) L.g[old.ty][old.tx] = 0;
             }
             L.g[ty][tx] = 2;
-            L.spearPlats.push({ tx, ty, life: 360 });
+            L.spearPlats.push({ tx, ty, life: G.S.up && G.S.up.spear ? 540 : 360 });
             G.fx.burst(tx * T + 8, ty * T + 2, '#fff1c0', 10, 1.2, { k: 'glow', g: 0 });
           }
         }
@@ -2772,6 +2844,21 @@
         dy = Math.round(sy + e.h - sp.h + (e.type === 'liz' ? 3 : e.type === 'guard' ? 2 : e.type === 'warrior' ? 3 : 2));
       const eim = e.flash > 0 && e.flash % 2 ? G.tint(img, '#ffffff') : img,
         calmE = G.prefs && G.prefs.calm;
+      if (e.elite) {
+        // elite mark: ember aura, red rim and a gold crest
+        G.glow(ctx, sx + e.w / 2, sy + e.h / 2, 18, '#ff6a3a', 0.3 + 0.1 * Math.sin(t * 0.15));
+        const rim = G.tint(img, '#c2452a');
+        ctx.globalAlpha = 0.8;
+        ctx.drawImage(rim, dx - 1, dy);
+        ctx.drawImage(rim, dx + 1, dy);
+        ctx.drawImage(rim, dx, dy - 1);
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = '#f2c14e';
+        const hx = Math.round(sx + e.w / 2),
+          hy = Math.round(sy - 5 + Math.sin(t * 0.1) * 1);
+        ctx.fillRect(hx - 1, hy, 3, 1);
+        ctx.fillRect(hx, hy - 1, 1, 1);
+      }
       let esx = 1,
         esy = 1,
         eox = 0;
@@ -2795,6 +2882,7 @@
       if (e.type === 'stalk' && e.st === 'hidden') G.glow(ctx, sx + 16, sy + 3, 6, '#ff4a3a', 0.4);
     }
     if (G.Boss && G.Boss.active) G.Boss.draw(ctx, cx, cy, t);
+    if (W.extDraw) W.extDraw(ctx, cx, cy, t);
     // player
     W.drawPlayer(ctx, cx, cy, t);
     W.drawKereru(ctx, cx, cy, t);
@@ -2925,6 +3013,7 @@
         0.8
       );
     if (P.power) G.glow(ctx, P.x + 5 - cx, P.y + 10 - cy, 30, '#f2c14e', 0.35);
+    if (W.extOver) W.extOver(ctx, cx, cy, t);
   };
   /* ---- the kererū: freed in Rangi 2's story, it follows Tāne once he has its gift (the double jump) ---- */
   const K = (W.kereru = { x: 0, y: 0, vx: 0, vy: 0, idle: 0, init: false, face: 1 });
@@ -3072,6 +3161,31 @@
       face = P.wallDir ? P.wallDir : P.face;
     const x = Math.round(P.x + 5 - 24 - cx),
       y = Math.round(P.y + P.h - 44 - cy + (P.h === 12 ? 0 : 0));
+    if (P.aka) {
+      // the aka vine, drawn from Tāne's hand to where it caught
+      ctx.strokeStyle = '#4a8a3a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(P.x + 5 + P.face * 4 - cx, P.y + 8 - cy);
+      const mx = (P.x + 5 + P.aka.x) / 2 - cx,
+        my = (P.y + 8 + P.aka.y) / 2 - cy + 6 * (P.akaT / 14);
+      ctx.quadraticCurveTo(mx, my, P.aka.x - cx, P.aka.y - cy);
+      ctx.stroke();
+      ctx.strokeStyle = '#9ae07a';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+    if (P.gliding) {
+      ctx.strokeStyle = G.alpha('#dff4ff', 0.5);
+      for (let i = 0; i < 3; i++) {
+        const yy = P.y - 2 + i * 6 - cy,
+          xx = P.x + 5 - cx - P.face * (8 + ((t * 2 + i * 7) % 14));
+        ctx.beginPath();
+        ctx.moveTo(xx, yy);
+        ctx.lineTo(xx - P.face * 6, yy);
+        ctx.stroke();
+      }
+    }
     if (P.power) G.glow(ctx, P.x + 5 - cx, P.y + 10 - cy, 22, '#ffe08a', 0.4);
     const calm = G.prefs && G.prefs.calm,
       im = face > 0 ? sp.r : sp.l;
@@ -3087,7 +3201,7 @@
       }
       ctx.save();
       ctx.globalAlpha = g.a;
-      ctx.drawImage(G.tint(g.im, '#7ad8d0'), g.x, g.y);
+      ctx.drawImage(G.tint(g.im, G.trailColor || '#7ad8d0'), g.x, g.y);
       ctx.restore();
     }
     // squash on landing, stretch on take-off (anchored at the feet)

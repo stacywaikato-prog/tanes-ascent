@@ -986,6 +986,27 @@
         osc('sine', 90, t, 0.2, D, 0.06 * v, 0.002);
       }
     ],
+    /* Aka Vine: a creak and a snap of taut fibre */
+    aka: [
+      'player',
+      0.1,
+      0.35,
+      (D, t, v) => {
+        noiseHit(t, 0.08, 'bandpass', 1400, 0.08 * v, D, 6);
+        sweep(D, t + 0.03, 300, 620, 0.18, 'triangle', 0.05 * v);
+        woodTap(D, t + 0.12, 700, 0.05 * v);
+      }
+    ],
+    /* Breath of Hau: a soft rising breath */
+    glide: [
+      'player',
+      0.3,
+      0.6,
+      (D, t, v) => {
+        const f = noiseHit(t, 0.5, 'bandpass', 600, 0.05 * v, D, 1.5);
+        f.frequency.exponentialRampToValueAtTime(1300, t + 0.5);
+      }
+    ],
     reveal: [
       'cue',
       0.2,

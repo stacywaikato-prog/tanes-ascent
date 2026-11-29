@@ -7,7 +7,7 @@ const puppeteer = require('puppeteer-core'); const path = require('path');
     const res = await page.evaluate(mode => {
       const W = G.World, out = {};
       for (let n = 1; n <= 13; n++) {
-        G.S.ab = n <= 2 ? [] : n === 3 ? ['wings'] : ['wings', 'dash', 'shield', 'burst', 'spear']; G.S.bosses = ['ngarara', 'moonkeeper', 'champion', 'gatekeeper', 'whiro']; G.S.lives = 9; G.loadLevel(n, false);
+        G.S.ab = n <= 2 ? [] : n === 3 ? ['wings'] : ['wings', 'dash', 'shield', 'burst', 'spear']; G.S.bosses = ['ngarara', 'pouakai', 'moonkeeper', 'host', 'champion', 'shadow', 'gatekeeper', 'whiro']; G.S.lives = 9; G.loadLevel(n, false);
         const L = W.L, P = W.P, x0 = P.x, goal = L.gate.x; let best = 0, steps, done = false, dir = 1, jt = 0, lastX = P.x, stuck = 0;
         if (mode === 'gates-open') for (const sw of L.switches) W.hitSwitches({ x: sw.x, y: sw.y, w: 4, h: 4 }); if (mode === 'gates-open') { // pre-solve the Act 2-3 heaven mechanics so traversal can be checked
             for (let x = 0; x < L.W; x++) { let run = 0; for (let y = 0; y <= L.H; y++) { if (y < L.H && L.g[y][x] === 11) run++; else { if (run) for (let k = y - run; k < y; k++) L.g[k][x] = run >= 4 ? 0 : 1; run = 0; } } for (let y = 0; y < L.H; y++) if (L.g[y][x] === 12) L.g[y][x] = 1; }
