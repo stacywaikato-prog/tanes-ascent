@@ -2,6 +2,8 @@
 
 ## 1.8.0-beta (30 November 2026)
 
+**SW Aotearoa studio ident.** A 6-second studio logo now plays before the title screen each time the game opens. Tap or press any key to skip it. It plays with sound where the device allows it (always in the Android app); otherwise it plays muted. The video is `media/studio-intro.mp4`, recut to landscape from the original 9:16 file.
+
 **A recorded score.** 27 tracks made with Suno now play in the game. The full list and Suno links are in `docs/SOUNDTRACK.md`.
 
 - **Opening:** three cues that follow the shots. Te Kore and Te Pō, then the separation (a tension loop while you push), then first light.

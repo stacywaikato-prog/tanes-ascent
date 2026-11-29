@@ -4,7 +4,7 @@
 const puppeteer = require('puppeteer-core'), path = require('path'), http = require('http'), fs = require('fs');
 const CHROME = process.env.CHROME_PATH || '/usr/bin/google-chrome';
 const ROOT = path.resolve(__dirname, '..');
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.ogg': 'audio/ogg', '.mp3': 'audio/mpeg', '.png': 'image/png', '.woff2': 'font/woff2', '.json': 'application/json' };
+const TYPES = { '.mp4': 'video/mp4', '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.ogg': 'audio/ogg', '.mp3': 'audio/mpeg', '.png': 'image/png', '.woff2': 'font/woff2', '.json': 'application/json' };
 const server = http.createServer((req, res) => {
   const f = path.join(ROOT, decodeURIComponent(req.url.split('?')[0]));
   if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end(); }
@@ -55,6 +55,23 @@ const server = http.createServer((req, res) => {
   check('the journey screen plays The Journey Map', await wait(() => G.audio.playing && G.audio.playing.tr === window.SCORE_MANIFEST.journey));
   await p.evaluate(() => { G.input.pressed.back = 1; });
   check('closing it brings the heaven music back', await wait(() => G.audio.playing && G.audio.playing.tr === window.SCORE_MANIFEST.h5));
+
+  // the studio ident plays before the title screen, and a key skips it without pressing a menu button
+  for (const skip of [false, true]) {
+    const q = await b.newPage();
+    q.on('pageerror', e => errs.push(e.message));
+    await q.evaluateOnNewDocument(() => Object.defineProperty(navigator, 'webdriver', { get: () => false }));
+    await q.goto(url);
+    await new Promise(r => setTimeout(r, 1200));
+    const shown = await q.evaluate(() => !document.getElementById('studio').hidden && G.S.mode === 'boot');
+    if (skip) await q.keyboard.press('Enter');
+    const t0 = Date.now();
+    await q.waitForFunction(() => G.S.mode !== 'boot' && document.getElementById('studio').hidden, { timeout: 12000, polling: 100 }).catch(() => {});
+    const after = await q.evaluate(() => G.S.mode);
+    if (!skip) check('the SW Aotearoa ident plays, then the title screen', shown && after === 'title');
+    else check('a key skips the ident without starting a game', shown && after === 'title' && Date.now() - t0 < 2000, after);
+    await q.close();
+  }
 
   check('no script errors', errs.length === 0, errs.slice(0, 3).join(' | '));
   await b.close(); server.close();

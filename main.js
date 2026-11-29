@@ -2486,6 +2486,63 @@
       return cam;
     }
   };
+  /* SW Aotearoa studio ident: a short video before the title screen, once per launch. Tap or any key skips it.
+     It tries to play with sound; where the browser won't allow sound before a tap, it plays muted.
+     Automated test browsers skip it. */
+  G.studioIntro = done => {
+    const box = document.getElementById('studio'),
+      v = box && box.querySelector('video');
+    let ended = false;
+    const finish = () => {
+      if (ended) return;
+      ended = true;
+      clearTimeout(guard);
+      box.classList.add('out');
+      setTimeout(() => {
+        box.hidden = true;
+        try {
+          v.pause();
+          v.removeAttribute('src');
+          v.load();
+        } catch (e) {}
+      }, 500);
+      done();
+    };
+    if (!box || !v || navigator.webdriver) {
+      if (box) box.hidden = true;
+      return done();
+    }
+    box.hidden = false;
+    v.muted = !!(G.audio && G.audio.muted);
+    v.volume = Math.min(1, ((G.audio && G.audio.vol && G.audio.vol.sfx) || 0.8) * 1.1);
+    let guard = setTimeout(finish, 2500); // the video didn't start: don't hold the player at a blank screen
+    v.addEventListener('playing', () => {
+      clearTimeout(guard);
+      guard = setTimeout(finish, ((v.duration || 6) + 1) * 1000);
+      setTimeout(() => box.classList.add('ready'), 700);
+    });
+    v.addEventListener('ended', finish);
+    v.addEventListener('error', finish);
+    const skip = e => {
+      if (e) {
+        e.preventDefault();
+        e.stopImmediatePropagation(); // the skipping key must not also press a menu button
+      }
+      if (v.currentTime > 0.4 || v.paused) finish();
+    };
+    box.addEventListener('pointerdown', skip);
+    const keySkip = e => {
+      if (ended) return removeEventListener('keydown', keySkip, true);
+      skip(e);
+    };
+    addEventListener('keydown', keySkip, true);
+    const p = v.play();
+    if (p && p.catch)
+      p.catch(() => {
+        v.muted = true; // no sound allowed before a tap: show it silently
+        v.play().catch(finish);
+      });
+  };
   G.boot = () => {
     const go = () => {
       if (S().mode === 'boot') {
@@ -2494,14 +2551,21 @@
         G.audio.setBiome(0);
       }
     };
+    let fontsReady = false,
+      introDone = false;
+    const maybe = () => fontsReady && introDone && go();
     try {
       Promise.race([
         Promise.all(['700 20px Oswald', "500 20px 'IBM Plex Sans'", "700 20px 'IBM Plex Mono'"].map(f => document.fonts.load(f))),
         new Promise(r => setTimeout(r, 2500))
-      ]).then(go, go);
+      ]).then(
+        () => ((fontsReady = true), maybe()),
+        () => ((fontsReady = true), maybe())
+      );
     } catch (e) {
-      go();
+      fontsReady = true;
     }
+    G.studioIntro(() => ((introDone = true), maybe()));
     for (let i = 1; i <= 13; i++) setTimeout(() => G.buildBiome(i), i * 60);
     requestAnimationFrame(frame);
   };
