@@ -42,6 +42,11 @@ jobs:
         env:
           CHROME_PATH: /usr/bin/google-chrome
         run: node score.js
+      - name: Phone layout (no page scrolling, fills the screen, rotate prompt)
+        working-directory: tests
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: node phone.js
 
   traversal:
     # Plays every heaven with the gates opened and reports how far it got. Report only: the bot can't solve

@@ -1,4 +1,19 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0a0607">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Tāne's Ascent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>Tāne's Ascent</title>
+<script>
+/* touch devices get the app-style phone layout (set before first paint so the page never shows as a scrolling page) */
+if (matchMedia('(pointer:coarse)').matches || (navigator.maxTouchPoints > 1 && !matchMedia('(pointer:fine)').matches)) document.documentElement.classList.add('phone');
+</script>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="fonts/fonts.css">
 <style>
@@ -49,9 +64,19 @@ h1 span{color:var(--ochre)}
 .tsm.p{right:2.5%}.tsm.q{right:calc(2.5% + 60px)}
 .tsm.on{background:rgba(194,69,42,.75)}
 /* landscape phones: the game takes the whole screen, like an app */
-@media (pointer:coarse) and (orientation:landscape){body{padding-block:4px}header,.keys,.note,.bar{display:none}.wrap{gap:4px}.cab{box-shadow:none;border:0;width:min(100%, calc((100svh - 8px) * 1.6))}}
-.rotate{display:none;font-size:13px;color:var(--gold);margin:0}
-@media (pointer:coarse) and (orientation:portrait){.rotate{display:block}}
+/* Phones and tablets: the page becomes the game. Nothing scrolls, bounces, zooms or pulls to refresh;
+   the game fills the screen like an app, and the browser goes full screen on the first tap where it can. */
+html.phone,html.phone body{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+html.phone body{padding:0;margin:0;height:100%}
+html.phone .wrap{position:fixed;inset:0;display:grid;place-items:center;max-width:none;gap:0;padding:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0)}
+html.phone header,html.phone .keys,html.phone .note,html.phone .bar{display:none}
+html.phone .cab{border:0;box-shadow:none;width:min(100vw, 100dvh * 1.6);width:min(100%, calc(100dvh * 1.6));max-height:100dvh;touch-action:none}
+html.phone .cab:fullscreen,html.phone .cab:-webkit-full-screen{width:100vw;height:100vh}
+.rotate{display:none}
+@media (orientation:portrait){html.phone .rotate{display:grid;position:fixed;inset:0;z-index:90;place-items:center;align-content:center;gap:14px;background:var(--bg);color:var(--gold);font:500 15px var(--body);text-align:center;padding:24px}}
+.rotate .ph{width:46px;height:78px;border:3px solid var(--gold);border-radius:9px;animation:turn 2.4s ease-in-out infinite}
+@keyframes turn{0%,25%{transform:rotate(0)}55%,100%{transform:rotate(-90deg)}}
+@media (prefers-reduced-motion:reduce){.rotate .ph{animation:none;transform:rotate(-90deg)}}
 #game{image-rendering:pixelated;image-rendering:crisp-edges}
 #text{pointer-events:none}
 .cab:focus-visible{outline:2px solid var(--gold);outline-offset:4px}
@@ -88,7 +113,7 @@ h1 span{color:var(--ochre)}
     </div>
   </div>
 
-  <p class="rotate">Turn your phone sideways and tap Full screen to play.</p>
+  <div class="rotate" role="status"><div class="ph"></div><div>Turn your phone sideways to play</div></div>
   <div class="bar">
     <button class="btn" id="full">Full screen</button>
   </div>
@@ -141,7 +166,45 @@ h1 span{color:var(--ochre)}
   window.addEventListener('blur', release);
   const cab = document.getElementById('cab');
   document.getElementById('full').addEventListener('click', () => { try { const p = (cab.requestFullscreen || cab.webkitRequestFullscreen).call(cab); const lock = () => { try { screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} }; if (p && p.then) p.then(lock, () => {}); else lock(); } catch (e) {} });
-  ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'click', 'keydown'].forEach(ev => addEventListener(ev, () => G.audio.init(), { capture: true, passive: true }));   // phones unlock sound on the END of a tap
+  ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'click', 'keydown'].forEach(ev => addEventListener(ev, () => G.audio.init(), { capture: true, passive: true }));
+  /* Phones: go full screen and lock to landscape on a tap (browsers only allow it from a tap), and stop the page
+     from scrolling, bouncing or pulling to refresh while playing. If the player leaves full screen, the next tap returns to it.
+     iPhone Safari has no full screen for games, so it gets a one-time hint to add the game to the Home Screen instead. */
+  const phone = document.documentElement.classList.contains('phone'),
+    native = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform()),
+    installed = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone === true,
+    root = document.documentElement,
+    fsReq = root.requestFullscreen || root.webkitRequestFullscreen;
+  G.phone = { phone, native, installed, canFull: !!fsReq };
+  if (phone) {
+    document.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+    document.addEventListener('gesturestart', e => e.preventDefault());
+    document.addEventListener('dblclick', e => e.preventDefault());
+  }
+  if (phone && !native && !installed && fsReq) {
+    const goFull = () => {
+      if (document.fullscreenElement || document.webkitFullscreenElement) return;
+      try {
+        const p = fsReq.call(root, { navigationUI: 'hide' });
+        const lock = () => { try { screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} };
+        if (p && p.then) p.then(lock, () => {}); else lock();
+      } catch (e) {}
+    };
+    addEventListener('pointerup', goFull, { capture: true });
+  }
+  if (phone && !native && !installed && !fsReq) {
+    // iPhone: offer Add to Home Screen, at most three times
+    let n = 0;
+    try { n = +localStorage.getItem('tanes-ascent-homescreen-hint') || 0; } catch (e) {}
+    if (n < 3) {
+      const show = () => {
+        if (!G.S || G.S.mode !== 'title') return setTimeout(show, 1000);
+        G.toast('Play full screen', 'Tap Share, then Add to Home Screen.');
+        try { localStorage.setItem('tanes-ascent-homescreen-hint', n + 1); } catch (e) {}
+      };
+      setTimeout(show, 2500);
+    }
+  }   // phones unlock sound on the END of a tap
   cab.addEventListener('pointerdown', e => { G.audio.init(); if (e.pointerType === 'mouse') cab.focus({ preventScroll: true }); });
 })();
 </script>
