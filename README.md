@@ -38,7 +38,8 @@ Each time you change the game, upload the changed files again. GitHub keeps ever
 | `sprites.js` | Tāne, creatures, bosses, items and icons, all drawn by code |
 | `biomes.js` | The thirteen heavens: skies, parallax, tiles, weather, lighting |
 | `world.js` | Levels, tutorial, glyph-gate set pieces, movement, combat, enemies |
-| `bosses.js` | The four guardians and Whiro |
+| `bosses.js` | The guardian frame, the first three guardians and Whiro |
+| `guardians.js` | Pouākai, the Hollow Host and Shadow Tāne |
 | `story.js` | Cutscenes, chapter cards, lore and credits |
 | `main.js` | Menus, HUD, settings, saving, summary screens, playtest log |
 | `fonts/` | Oswald and IBM Plex fonts (SIL Open Font License) |

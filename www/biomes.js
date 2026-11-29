@@ -249,6 +249,7 @@
     enemies: ['bird', 'liz', 'horror'],
     weather: ['rain', 'lightning'],
     mood: 'mid',
+    boss: 'pouakai',
     ambS: { rain: 1, wind: 0.7 },
     far(px, r) {
       for (let i = 0; i < 18; i++) px.ell(r() * LW, 40 + r() * 60, 40 + r() * 30, 14, '#16162a');
@@ -390,6 +391,7 @@
     enemies: ['beast', 'bird', 'liz'],
     weather: ['aurora', 'mana'],
     mood: 'late',
+    boss: 'host',
     ambS: { wind: 0.5, hum: 0.3 },
     far(px, r) {
       ridge(
@@ -508,6 +510,7 @@
     enemies: ['warrior', 'beast', 'lizC'],
     weather: ['embers', 'smoke'],
     mood: 'boss',
+    boss: 'shadow',
     ambS: { wind: 0.6, hum: 0.4 },
     far(px, r) {
       ridge(

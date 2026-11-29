@@ -67,7 +67,9 @@
     h13: 0.73,
     boss2: 0.93,
     boss3: 0.73,
-    boss4: 0.7
+    boss4: 0.7,
+    boss5: 0.8,
+    boss6: 0.75
   }); // heaven and guardian themes, measured from 24 s renders
   /* Per-heaven ambience trims, measured the same way (12 s renders, target ≈ −38 dBFS RMS so beds sit under the score). */
   const AMB_TRIM = {
@@ -943,6 +945,55 @@
         for (let i = 0; i < 4; i++) bell(D, t + i * 0.03, 1760 + i * 220, 0.02 * v, 0.3);
       }
     ],
+    /* Pouākai: a falling whistle, then air tearing */
+    dive: [
+      'boss',
+      0.3,
+      0.8,
+      (D, t, v) => {
+        sweep(D, t, 1800, 300, 0.6, 'sine', 0.06 * v);
+        const f = noiseHit(t, 0.7, 'bandpass', 2000, 0.14 * v, D, 2);
+        f.frequency.exponentialRampToValueAtTime(400, t + 0.7);
+      }
+    ],
+    /* Hollow Host: many breaths rushing together */
+    swarm: [
+      'boss',
+      0.3,
+      0.9,
+      (D, t, v) => {
+        for (let i = 0; i < 4; i++) noiseHit(t + i * 0.05, 0.6, 'bandpass', 500 + i * 260, 0.06 * v, D, 4);
+        sweep(D, t, 160, 320, 0.7, 'triangle', 0.04 * v);
+      }
+    ],
+    /* Shadow Tāne: a reversed whoosh and a low thud */
+    shadowstep: [
+      'boss',
+      0.15,
+      0.5,
+      (D, t, v) => {
+        const f = noiseHit(t, 0.25, 'bandpass', 300, 0.12 * v, D, 2);
+        f.frequency.exponentialRampToValueAtTime(2400, t + 0.25);
+        osc('sine', 48, t + 0.22, 0.2, D, 0.16 * v, 0.002);
+      }
+    ],
+    dark: [
+      'boss',
+      0.06,
+      0.3,
+      (D, t, v) => {
+        sweep(D, t, 520, 140, 0.25, 'sawtooth', 0.035 * v);
+        osc('sine', 90, t, 0.2, D, 0.06 * v, 0.002);
+      }
+    ],
+    reveal: [
+      'cue',
+      0.2,
+      0.6,
+      (D, t, v) => {
+        for (let i = 0; i < 3; i++) bell(D, t + i * 0.07, [1319, 1568, 1976][i], 0.025 * v, 0.4);
+      }
+    ],
     warn: [
       'cue',
       0.15,
@@ -1351,7 +1402,11 @@
     /* One theme per guardian ('boss' = Guardian Ngārara, 'final' = Whiro, both from the original score) */
     boss2: { bpm: 124, root: 49, sc: [0, 1, 5, 7, 8], layers: ['drum', 'bass', 'choir', 'hat', 'pluck'] },
     boss3: { bpm: 140, root: 44, sc: [0, 1, 3, 6, 7], layers: ['drum', 'bass', 'hat', 'stab', 'whisper'] },
-    boss4: { bpm: 112, root: 47, sc: [0, 3, 5, 7, 10], layers: ['drum', 'bass', 'choir', 'stab', 'theme'], ti: 'choir' }
+    boss4: { bpm: 112, root: 47, sc: [0, 3, 5, 7, 10], layers: ['drum', 'bass', 'choir', 'stab', 'theme'], ti: 'choir' },
+    /* the Hollow Host: slow, hollow, mostly breath and voices */
+    boss5: { bpm: 96, root: 46, sc: [0, 1, 3, 6, 8], layers: ['pad', 'choir', 'whisper', 'drum', 'pluck'] },
+    /* Shadow Tāne: Tāne's own leitmotif, voiced dark and driven */
+    boss6: { bpm: 132, root: 43, sc: [0, 1, 3, 5, 7], layers: ['drum', 'bass', 'hat', 'stab', 'whisper', 'theme'], ti: 'choir' }
   };
   /* Tāne's leitmotif in scale degrees: [start step, degree, length in 16ths]. Two phrases, four bars. */
   const THEME = [];

@@ -27,6 +27,11 @@ jobs:
         env:
           CHROME_PATH: /usr/bin/google-chrome
         run: node features.js
+      - name: Guardian fights (Pouākai, Hollow Host, Shadow Tāne)
+        working-directory: tests
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: node guardians.js
 
   traversal:
     # Plays every heaven with the gates opened and reports how far it got. Report only: the bot can't solve
