@@ -121,9 +121,14 @@
   /* ---------------- menus ---------------- */
   let page = 'root',
     from = 'pause';
+  let prevMood = null;
   const open = (p, f) => {
     page = p;
     from = f;
+    if (f === 'pause' && S().mode !== 'journey') {
+      prevMood = G.audio.wantMood;
+      G.audio.setMood('journey', 1);
+    }
     G.ui.prevMode = S().mode;
     S().mode = 'journey';
     G.ui.sel = 0;
@@ -134,6 +139,7 @@
     if (page === 'root' || page === 'troot') {
       S().mode = from;
       G.ui.sel = 0;
+      if (from === 'pause' && prevMood) G.audio.setMood(prevMood, 1);
     } else {
       page = from === 'title' ? 'troot' : 'root';
       G.ui.sel = 0;

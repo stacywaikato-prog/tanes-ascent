@@ -135,6 +135,7 @@
     if (!s) return;
     C.t++;
     if (s.sfx && C.t === 1) G.audio.sfx(s.sfx);
+    if (s.mood && C.t === 1) G.audio.setMood(s.mood, s.moodFade || 1.5);
     if (s.text && C.t % 4 === 0 && C.t / 1.2 < s.text.length) G.audio.sfx('tick', 0.6);
     if (G.tap('pause') || G.tap('back')) {
       C.finish();
@@ -335,6 +336,7 @@
       [
         {
           dur: 300,
+          mood: 'o1',
           text: 'Before the world of light, there was Te Pō, the long night.',
           draw: (ctx, t) => {
             grad(ctx, '#020104', '#08040c');
@@ -359,6 +361,7 @@
         {
           dur: 99999,
           hold: true,
+          mood: 'o2',
           text: 'Tāne lay on his back, set his feet against his father, and pushed.',
           draw: (ctx, t) => {
             const k = G.clamp(C.push || 0, 0, 1),
@@ -393,6 +396,8 @@
         {
           dur: 300,
           text: 'Light flooded in. Te Ao Mārama, the world of light, had begun.',
+          mood: 'o3',
+          moodFade: 0.6,
           sfx: 'treasure',
           draw: (ctx, t, k) => {
             grad(ctx, G.mix('#fff6dc', '#4a8acc', k), G.mix('#ffffff', '#a8d070', k));
@@ -508,6 +513,8 @@
       { dur: 300, title: b.name.toUpperCase() + ' · ' + b.sub, text: G.CHAPTER[n], draw: (ctx, t) => vignette(ctx, n, t, n * 60) }
     ];
     if (n >= 2 && !(G.prefs && G.prefs.calm)) shots.unshift(climbShot(n));
+    shots[0].mood = 'h' + n; // the heaven's theme begins on its chapter card
+    G.audio.preloadScore(['h' + n]);
     C.play(shots, done);
   };
 
@@ -664,7 +671,11 @@
         }
       }
     ];
-    C.play(shots, () => G.credits(done));
+    C.play(shots, () => {
+      G.endingSong = true;
+      G.audio.song('credits', true);
+      G.credits(done);
+    });
   };
   G.credits = done => {
     /* The credits roll as Stacy's credits song plays: the camera drifts down through all twelve heavens to

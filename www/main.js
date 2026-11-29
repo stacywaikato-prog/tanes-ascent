@@ -588,6 +588,12 @@
       L.bossDone = true;
     }
     G.audio.setMood('h' + n, 2.5);
+    {
+      const BM = { ngarara: 'boss', moonkeeper: 'boss2', champion: 'boss3', pouakai: 'boss4', host: 'boss5', shadow: 'boss6' };
+      const bk = G.BIOMES[n] && G.BIOMES[n].boss;
+      G.audio.preloadScore(['h' + Math.min(13, n + 1), bk ? BM[bk] : n === 13 ? 'final' : null].filter(Boolean));
+      if (n === 13) G.audio.preloadScore(['final2', 'final3', 'e1']);
+    }
     G.audio.setBiome(n);
     G.audio.setRush(0);
     G.audio.setWhine(0);
@@ -704,8 +710,7 @@
       G.prefs.toaUnlocked = true;
       savePrefs();
     }
-    G.endingSong = true;
-    G.audio.song('credits', true);
+    G.audio.setMood('e1', 2); // the ending cue plays over the ending; the credits song takes over for the credits
     s.complete = true;
     G.save('auto');
     G.after(78, () =>

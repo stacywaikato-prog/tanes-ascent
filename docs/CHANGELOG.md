@@ -1,5 +1,20 @@
 # Change log
 
+## 1.8.0-beta (30 November 2026)
+
+**A recorded score.** 27 tracks made with Suno now play in the game. The full list and Suno links are in `docs/SOUNDTRACK.md`.
+
+- **Opening:** three cues that follow the shots. Te Kore and Te Pō, then the separation (a tension loop while you push), then first light.
+- **Heavens:** one loop for each of the 13 heavens. It starts on the heaven's chapter card.
+- **Guardians:** a theme for each of the six guardians.
+- **Whiro:** three cues that change with his phases: The Elder Brother, Darkness Rises, and The Light Returns once Tāne carries Te Ao Mārama.
+- **Journey screen:** The Journey Map plays there. The heaven's music picks up where it left off when you close it.
+- **Ending:** Ngā Kete Come Home plays over the ending cinematic, then Stacy's credits song takes over for the credits.
+- **How it plays:** loops are cut on the beat with a baked crossfade so they repeat seamlessly. Tracks are levelled to match the title and credits songs, and the next heaven and its guardian are preloaded.
+- **Fallback:** the synth score only plays if a track can't load.
+- **Tests:** a new `tests/score.js` checks that every track decodes and that the music follows the game. It runs in CI.
+- **Not in the game yet:** the 7 stingers and 4 system loops are made and in the Suno workspace. They stay as synth sounds until Suno's download allowance renews on 16 December.
+
 ## 1.7.0-beta (30 November 2026)
 
 Everything from the audit that didn't need testers, recordings or new cultural content.

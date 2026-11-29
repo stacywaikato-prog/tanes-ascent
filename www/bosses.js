@@ -498,6 +498,7 @@
       b.st = 'idle';
       b.stT = 60;
       G.bossBanner('Whiro opens the dark');
+      G.audio.setMood('final2', 2);
       b.portals = [
         { x: A.x0 + 30, y: fl - 90 },
         { x: A.x1 - 50, y: fl - 90 }
@@ -531,6 +532,7 @@
         G.audio.duck(0.4, 1.5, 1.5);
         G.shake(12);
         G.bossBanner('Tāne carries Te Ao Mārama');
+        G.audio.setMood('final3', 1.2);
         G.flash = 1;
         B.darkness = 0.35;
         b.phase = 3.5;

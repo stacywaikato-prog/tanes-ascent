@@ -1403,6 +1403,14 @@
     dark: { bpm: 76, root: 45, sc: [0, 1, 5, 7, 8], layers: ['pad', 'drum', 'bass', 'whisper'] },
     boss: { bpm: 132, root: 45, sc: [0, 3, 5, 6, 7, 10], layers: ['drum', 'bass', 'choir', 'hat', 'stab'] },
     final: { bpm: 120, root: 43, sc: [0, 3, 5, 7, 8, 10], layers: ['drum', 'bass', 'choir', 'hat', 'stab', 'flute'] },
+    /* moods that exist for the recorded score (music/score); the synth versions are only a fallback */
+    final2: { bpm: 132, root: 43, sc: [0, 3, 5, 7, 8, 10], layers: ['drum', 'bass', 'choir', 'hat', 'stab', 'flute'] },
+    final3: { bpm: 132, root: 51, sc: [0, 2, 4, 7, 9], layers: ['drum', 'bass', 'choir', 'hat', 'flute', 'theme'], ti: 'choir' },
+    o1: { bpm: 58, root: 43, sc: [0, 3, 5, 7, 10], layers: ['pad', 'flute'] },
+    o2: { bpm: 68, root: 43, sc: [0, 3, 5, 7, 10], layers: ['pad', 'drum', 'bass'] },
+    o3: { bpm: 68, root: 55, sc: [0, 2, 4, 7, 9], layers: ['choir', 'flute', 'pluck'] },
+    journey: { bpm: 60, root: 55, sc: [0, 2, 4, 7, 9], layers: ['pad', 'pluck', 'flute'] },
+    e1: { bpm: 68, root: 51, sc: [0, 2, 4, 7, 9], layers: ['choir', 'flute', 'pluck'] },
     victory: { bpm: 70, root: 55, sc: [0, 2, 4, 7, 9], layers: ['choir', 'flute', 'pluck'] },
     none: { bpm: 60, root: 50, sc: [0], layers: [] },
     /* One theme per heaven. Each carries Tāne's leitmotif ('theme'), re-voiced into that heaven's own scale,
@@ -1456,7 +1464,7 @@
     });
   }
   A.MOODS = MOODS;
-  const isBossMood = m => m === 'final' || /^boss/.test(m);
+  const isBossMood = m => /^final/.test(m) || /^boss/.test(m);
   A.setMood = (m, fade = 2.2) => {
     A.wantMood = m;
     if (A.songOn && m === 'story') m = 'none'; // the title song replaces the menu music
@@ -1714,6 +1722,42 @@
     }
   };
 
+  /* ---------- the recorded score: Suno tracks made for the game (music/score, listed in score.js) ----------
+   Each file is already cut to a seamless loop (or is a one-shot cue) and levelled. A track is fetched and decoded
+   the first time its mood is wanted; until then, or if it can't load (e.g. opened from file://), the synth score plays. */
+  A.scoreTrack = m => {
+    const M = window.SCORE_MANIFEST || {},
+      e = M[m];
+    if (!e || !A.ctx) return null;
+    if (e.buf) return e;
+    if (!e.loading && !e.failed) {
+      e.loading = true;
+      fetch('music/score/' + e.f)
+        .then(r => {
+          if (!r.ok) throw new Error(r.status);
+          return r.arrayBuffer();
+        })
+        .then(ab => A.ctx.decodeAudioData(ab))
+        .then(buf => {
+          Object.assign(e, { buf, a: 0, b: e.once ? buf.duration : Math.min(buf.duration, e.len || buf.duration), gain: e.g || 1, pos: 0 });
+          e.loading = false;
+          if (A.mood === m) A.applyTracks(1.2, true);
+        })
+        .catch(() => {
+          e.loading = false;
+          e.failed = true;
+        });
+    }
+    return null;
+  };
+  /* warm the cache: decode the next few tracks the player is likely to need */
+  A.preloadScore = ms => ms.forEach(m => A.scoreTrack(m));
+  /* a recorded track for this mood is still loading: hold the synth back so it doesn't flash in for a second */
+  A.scorePending = m => {
+    const e = (window.SCORE_MANIFEST || {})[m];
+    return !!(e && e.loading && !e.failed);
+  };
+
   /* ---------- player-supplied music (e.g. Suno tracks): decoded, trimmed for gapless loops, loudness-normalised ---------- */
   A.loadTrack = (slot, file) =>
     new Promise((res, rej) => {
@@ -1780,7 +1824,8 @@
   A.applyTracks = (fade = 2, force) => {
     if (!A.ctx) return;
     const t = now();
-    const want = isBossMood(A.mood) ? A.tracks.boss : A.mood === 'none' ? null : A.tracks.area;
+    const user = isBossMood(A.mood) ? A.tracks.boss : A.mood === 'none' || /^[oe]\d|^journey/.test(A.mood) ? null : A.tracks.area;
+    const want = user || A.scoreTrack(A.mood);
     if (A.playing && A.playing.tr === want && !force) return;
     if (!A.playing || A.playing.tr !== want) {
       stopPlaying(fade);
@@ -1788,9 +1833,10 @@
         const src = A.ctx.createBufferSource(),
           g = A.ctx.createGain();
         src.buffer = want.buf;
-        src.loop = true;
+        src.loop = !want.once;
         src.loopStart = want.a;
         src.loopEnd = want.b;
+        if (want.once) want.pos = 0;
         g.gain.value = 0;
         g.gain.linearRampToValueAtTime(want.gain, t + fade);
         src.connect(g).connect(A.musicBus);
@@ -1800,7 +1846,7 @@
       }
     }
     // the procedural score sits under a custom track only where no custom track covers this state
-    A.procOn = !A.playing;
+    A.procOn = !A.playing && !A.scorePending(A.mood);
     if (A.cur) {
       const g = A.cur.g.gain;
       g.cancelScheduledValues(t);

@@ -40,6 +40,7 @@ Each time you change the game, upload the changed files again. GitHub keeps ever
 | `world.js` | Levels, tutorial, glyph-gate set pieces, movement, combat, enemies |
 | `bosses.js` | The guardian frame, the first three guardians and Whiro |
 | `guardians.js` | Pouākai, the Hollow Host and Shadow Tāne |
+| `music/score/` | The recorded score: 27 Suno tracks and `score.js`, the list the game reads (see `docs/SOUNDTRACK.md`) |
 | `extras.js` | Achievements, cosmetics, heaven map, gift upgrades, side trials, light platforms, dark zones, guardian rush |
 | `story.js` | Cutscenes, chapter cards, lore and credits |
 | `main.js` | Menus, HUD, settings, saving, summary screens, playtest log |
