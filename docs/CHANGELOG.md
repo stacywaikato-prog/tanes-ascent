@@ -2,6 +2,8 @@
 
 ## 1.8.0-beta (30 November 2026)
 
+**Phone play fixed.** The page had no mobile viewport setting, so phones treated it as a desktop page that scrolls and zooms. On touch screens it is now an app-style screen. Nothing scrolls, bounces, zooms or pulls to refresh, and the game fills the screen. Android browsers go full screen and lock to landscape on the first tap. iPhone gets a hint to Add to Home Screen, which opens the game without Safari's bars. A web app manifest lets Android install it full screen too, and portrait shows a turn-sideways screen. Checked by `tests/phone.js`.
+
 **Heaven music is calmer and adaptive.** The new Suno loops played louder, brighter and busier than the synth themes they replaced. Each heaven now plays a calm version of its loop while you explore: percussion pulled back, top end softened, and the level matched to its original synth theme. The full mix fades in when creatures are near or a trial starts. Realm of Storms, Broken Heavens and War of Light got the strongest treatment.
 
 **SW Aotearoa studio ident.** A 6-second studio logo now plays before the title screen each time the game opens. Tap or press any key to skip it. It plays with sound where the device allows it (always in the Android app); otherwise it plays muted. The video is `media/studio-intro.mp4`, recut to landscape from the original 9:16 file.
