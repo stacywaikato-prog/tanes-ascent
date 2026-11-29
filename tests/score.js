@@ -34,6 +34,13 @@ const server = http.createServer((req, res) => {
   check('the synth score is silent under it', await p.evaluate(() => G.audio.procOn === false));
   check('the loop is set to repeat over its whole length', await p.evaluate(() => { const s = G.audio.playing.src; return s.loop && s.loopEnd > 30; }));
 
+  // adaptive heaven music: calm layer while exploring, full mix when creatures are near
+  check('heavens play their calm layer while exploring', await wait(() => G.audio.playing && G.audio.playing.src2 && G.audio.intensity === 0 && G.audio.playing.gC.gain.value > 0.9));
+  await p.evaluate(() => { const L = G.World.L, P = G.World.P, e = G.World.mkEnemy('liz', P.x + 60, P.y + P.h - 16, 2); L.enemies.push(e); });
+  check('the full mix comes in when a creature is near', await wait(() => G.audio.intensity === 1 && G.audio.playing.gF.gain.value > 0.8, 6000));
+  await p.evaluate(() => { const L = G.World.L; L.enemies = []; });
+  check('and settles back to calm after it is gone', await wait(() => G.audio.intensity === 0 && G.audio.playing.gC.gain.value > 0.8, 15000));
+
   // a guardian switches to its own track; Whiro's phases change it again
   const g = await p.evaluate(() => { G.S.mode = 'play'; G.loadLevel(4, false); const L = G.World.L, P = G.World.P; P.x = L.arena.x0 + 80; P.y = L.arena.floor - P.h; G.Boss.start('pouakai'); return true; });
   check('the Pouākai fight plays its guardian theme', g && (await wait(() => G.audio.playing && G.audio.playing.tr === window.SCORE_MANIFEST.boss4)));

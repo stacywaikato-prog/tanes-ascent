@@ -9,6 +9,30 @@ The game's music is a recorded score made with Suno, planned in the *Soundtrack 
 - Everything is levelled to about −20 dBFS RMS, the same as the title and credits songs, and encoded as 96 kbps Opus (25 MB in total).
 - The synth score in `audio.js` is still there as a fallback. It plays only when a track can't load (for example when the game is opened straight from a file) and stays silent while a recorded track is loading.
 - A track the player loads in Settings still overrides the score.
+- **Adaptive heaven music.** Each heaven has two versions of its loop, locked together:
+    - A calm explore version (`H<n>c.ogg`), with the percussion pulled back, the top end softened and the level lowered.
+    - The full Suno mix.
+
+  The calm version plays while Tāne explores. The full mix fades in within about half a second when a creature is within about 10 tiles or a side trial is running. It settles back over about 3 seconds once the danger has been gone for 4 seconds. Built by `music/src/calm.py`.
+
+## Matching the original synth themes
+
+The first Suno loops played louder, brighter and busier than the synth themes they replaced, so the heavens felt intense rather than relaxing. Each heaven was measured in the game's own music mix, the synth theme against the new loop:
+- loudness
+- brightness (spectral centroid)
+- percussive punch (spectral flux)
+
+The calm layer and per-heaven levels then bring each one back to its synth theme's character.
+
+| Heaven | Synth theme | Suno loop, first pass | Calm layer now |
+| --- | --- | --- | --- |
+| H1 | −25.2 dB, bright 1078 | −24.7 dB, bright 1072 | Matched; already gentle |
+| H4 Realm of Storms | −25.6 dB, bright 2064, punch .006 | −24.3 dB, bright 2453, punch .009 | −25.8 dB, bright 1992, punch .007 |
+| H10 Broken Heavens | −26.7 dB, bright 1193, punch .005 | −23.3 dB, bright 1999, punch .008 | Level matched; bright 1478, punch .006 |
+| H11 War of Light | −26.2 dB, bright 1651, punch .005 | −23.6 dB, bright 2464, punch .009 | Level matched; bright 2139, punch .007 |
+| Others | −25 to −28 dB | 1–3.5 dB louder | Level matched within 1 dB |
+
+H4, H10 and H11 had the heaviest drums, so their calm layers keep only 10% of the percussion, cut the treble by 6 dB and roll off the top above 7 kHz. H2, H7 and H12 were a little busy and get a lighter version of the same. The rest only needed their level matched.
 
 To rebuild after swapping a take: put the new MP3 in a folder as `<ID>.mp3`, update its entry in `music/src/picks.json` (clip id and the rough loop region), then run `python3 music/src/process.py <folder>`.
 
