@@ -2,6 +2,13 @@
 
 ## 1.8.0-beta (30 November 2026)
 
+**Help after three boss deaths.** Fall three times in a row against the same guardian and a screen offers three choices:
+- **Make it easier:** drops the difficulty one step.
+- **Skip this guardian:** after a rewarded ad, the gate opens and the guardian's gift is still given, so later heavens stay passable. A skipped guardian earns no achievement and no score bonus.
+- **Keep fighting.**
+
+The skip only appears in the Android app, where ads run. It never appears in the guardian rush.
+
 **Phone play fixed.** The page had no mobile viewport setting, so phones treated it as a desktop page that scrolls and zooms. On touch screens it is now an app-style screen. Nothing scrolls, bounces, zooms or pulls to refresh, and the game fills the screen. Android browsers go full screen and lock to landscape on the first tap. iPhone gets a hint to Add to Home Screen, which opens the game without Safari's bars. A web app manifest lets Android install it full screen too, and portrait shows a turn-sideways screen. Checked by `tests/phone.js`.
 
 **Heaven music is calmer and adaptive.** The new Suno loops played louder, brighter and busier than the synth themes they replaced. Each heaven now plays a calm version of its loop while you explore: percussion pulled back, top end softened, and the level matched to its original synth theme. The full mix fades in when creatures are near or a trial starts. Realm of Storms, Broken Heavens and War of Light got the strongest treatment.

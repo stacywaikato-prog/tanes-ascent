@@ -337,7 +337,8 @@
     hard: false,
     up: {},
     frags: [],
-    elites: 0
+    elites: 0,
+    skipped: []
   });
   G.S = fresh();
   G.freshState = fresh;
@@ -425,7 +426,8 @@
     'hard',
     'up',
     'frags',
-    'elites'
+    'elites',
+    'skipped'
   ];
   /* A save can be damaged (an old version, a hand-edited export, storage trouble). Repair it field by field instead of crashing on Continue. */
   const num = (v, lo, hi, dflt) => (typeof v === 'number' && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : dflt);
@@ -455,6 +457,7 @@
     if (d.bestT && typeof d.bestT === 'object')
       for (const k in d.bestT) if (isFinite(d.bestT[k]) && d.bestT[k] > 0) o.bestT[k] = d.bestT[k];
     o.hard = d.hard === true;
+    o.skipped = list(d.skipped, a => typeof a === 'string');
     o.reach = Math.round(num(d.reach, 1, 13, o.n));
     if (o.reach < o.n) o.reach = o.n;
     o.complete = d.complete === true;
@@ -664,6 +667,12 @@
     const s = S();
     if (s.mode !== 'play') return;
     s.bossRetry = !!G.Boss.active; // quick retry: rise again at the arena, not the last pou
+    // count deaths in a row against the same guardian; after 3 the player is offered an easier setting or a skip
+    if (G.Boss.active && G.Boss.b && !s.rush) {
+      const k = G.Boss.b.kind;
+      s.bossFails = s.bossFailKind === k ? (s.bossFails || 0) + 1 : 1;
+      s.bossFailKind = k;
+    }
     if (s.lv) {
       s.lv.deaths++;
       if (s.lv.deaths === 4 && G.prefs.diff !== 'assist')
@@ -1059,6 +1068,50 @@
         ]
       ].filter(Boolean),
     summary: () => [['Continue the ascent', leaveSummary]],
+    bosshelp: () => {
+      const s = S(),
+        kind = W.L.b.boss || 'whiro',
+        EASIER = { toa: 'hard', hard: 'normal', normal: 'assist' },
+        NAME = { hard: 'Hard', normal: 'Normal', assist: 'Assist' },
+        down = EASIER[G.prefs.diff],
+        fight = () => {
+          s.mode = 'play';
+          G.Boss.start(kind);
+        };
+      return [
+        G.ads.enabled && [
+          'Skip this guardian (watch an ad)',
+          () => {
+            if (!G.ads.rewardReady) {
+              G.ads.showRewarded(() => {}); // starts loading one
+              G.toast('No ad ready yet', 'Try again in a moment.');
+              G.audio.sfx('error');
+              return;
+            }
+            s.mode = 'bosshelp-wait';
+            G.ads.showRewarded(got => {
+              if (got) {
+                s.mode = 'play';
+                G.Boss.skip(kind);
+              } else {
+                s.mode = 'bosshelp';
+                G.toast('The ad didn’t finish', 'Watch it to the end to skip the guardian.');
+              }
+            });
+          }
+        ],
+        down && [
+          'Make it easier: ' + NAME[down],
+          () => {
+            G.prefs.diff = down;
+            savePrefs();
+            G.toast('Difficulty: ' + NAME[down], 'You can change it any time in Settings.');
+            fight();
+          }
+        ],
+        ['Keep fighting', fight]
+      ].filter(Boolean);
+    },
     refill: () => [
       [
         'Watch an ad: full health and mana',
@@ -1395,6 +1448,11 @@
       case 'refill':
         runMenu(MENU.refill());
         break;
+      case 'bosshelp':
+        runMenu(MENU.bosshelp());
+        break;
+      case 'bosshelp-wait':
+        break;
       case 'refill-wait':
         break;
       case 'lore': {
@@ -1490,6 +1548,17 @@
     if (L.arena && !L.bossDone && !G.Boss.active && W.P.x > L.arena.x0 + 70) {
       const P = W.P,
         hurt = P.hp < s.maxHp || P.mana < s.maxMana;
+      if ((s.bossFails || 0) >= 3 && s.bossFailKind === (L.b.boss || 'whiro') && !L.helpAsked && !s.rush && (G.ads.enabled || G.prefs.diff !== 'assist')) {
+        // three deaths in a row here: offer an easier setting, or a skip for an ad
+        L.helpAsked = true;
+        L.refillAsked = true;
+        s.bossFails = 0;
+        P.vx = 0;
+        s.mode = 'bosshelp';
+        menuSel = 0;
+        G.audio.sfx('popup');
+        return;
+      }
       if (G.ads.enabled && G.ads.rewardReady && hurt && !L.refillAsked) {
         // offer a full refill for a rewarded ad (Android app only)
         L.refillAsked = true;
@@ -1649,6 +1718,8 @@
         'bossintro',
         'refill',
         'refill-wait',
+        'bosshelp',
+        'bosshelp-wait',
         'dead',
         'slots',
         'controls',
@@ -1852,6 +1923,20 @@
       G.txt('A GUARDIAN WAITS', VW / 2, 70, { size: 11, font: 'display', color: '#f2c14e', align: 'center' });
       G.txt('Rise to full health and mana before the fight?', VW / 2, 84, { size: 5, font: 'body', color: '#efe6d2', align: 'center' });
       if (s.mode === 'refill') drawMenu(MENU.refill(), VW / 2, 104, 190);
+    }
+    if (s.mode === 'bosshelp' || s.mode === 'bosshelp-wait') {
+      dim(0.7);
+      const nm = (G.Boss.INFO[W.L.b.boss || 'whiro'] || {}).name || 'This guardian';
+      G.txt(nm.toUpperCase() + ' HOLDS FIRM', VW / 2, 62, { size: 10, font: 'display', color: '#f2c14e', align: 'center', maxW: 340 });
+      G.txt('You have fallen three times in this fight. Make it easier, or pass this guardian by?', VW / 2, 76, {
+        size: 5,
+        font: 'body',
+        color: '#efe6d2',
+        align: 'center',
+        maxW: 300
+      });
+      if (s.mode === 'bosshelp') drawMenu(MENU.bosshelp(), VW / 2, 100, 210);
+      else G.txt('Playing the ad…', VW / 2, 110, { size: 5, font: 'mono', color: '#8f7f70', align: 'center' });
     }
     if (s.mode === 'crashed') {
       dim(0.9);

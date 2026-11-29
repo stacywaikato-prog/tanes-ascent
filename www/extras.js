@@ -68,8 +68,9 @@
     const s = S();
     if (!s || s.rush) return;
     if (s.reach >= 2 || s.n >= 2) G.achieve('papa');
-    for (const k of ['ngarara', 'pouakai', 'moonkeeper', 'host', 'champion', 'shadow']) if (s.bosses.includes(k)) G.achieve(k);
-    if (s.complete) G.achieve('whiro');
+    for (const k of ['ngarara', 'pouakai', 'moonkeeper', 'host', 'champion', 'shadow'])
+      if (s.bosses.includes(k) && !(s.skipped || []).includes(k)) G.achieve(k); // a skipped guardian earns no achievement
+    if (s.complete && !(s.skipped || []).includes('whiro')) G.achieve('whiro');
     if (s.complete && (G.prefs.diff === 'hard' || G.prefs.diff === 'toa' || s.hard)) G.achieve('hard');
     if ((s.elites || 0) >= 1) G.achieve('elite');
     if ((X.elites || 0) >= 10) G.achieve('elite10');

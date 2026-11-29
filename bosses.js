@@ -72,6 +72,15 @@
     G.audio.sfx((X && X.cry) || (kind === 'moonkeeper' ? 'beam' : 'roar'));
     G.audio.duck(0.45, 1.2, 1.5);
   };
+  /* skip a guardian (after a rewarded ad): the way opens and its gift is still given, so later heavens stay passable */
+  B.skip = kind => {
+    const A = L().arena;
+    if (!A) return;
+    B.end();
+    G.audio.sfx('power');
+    G.flash = 0.6;
+    finish({ kind, A }, true);
+  };
   B.end = () => {
     B.active = false;
     B.b = null;
@@ -180,12 +189,14 @@
     G.shake(10);
     L().shots = [];
   }
-  function finish(b) {
+  function finish(b, skipped) {
     const A = b.A,
       inf = INFO[b.kind];
     for (let y = A.rows[0]; y < A.rows[1]; y++) L().g[y][A.col0] = 0;
-    G.S.score += 5000;
+    if (!skipped) G.S.score += 5000;
     G.S.bosses.push(b.kind);
+    G.S.bossFails = 0;
+    if (skipped) (G.S.skipped = G.S.skipped || []).push(b.kind);
     L().bossDone = true;
     G.audio.sfx('barrier', 0.7);
     G.audio.sfx('gateopen');
@@ -198,7 +209,7 @@
       return;
     }
     G.audio.setMood('h' + L().n, 3.5);
-    G.toast(inf.name + ' falls', 'The way upward opens.');
+    G.toast(skipped ? 'You pass ' + inf.name : inf.name + ' falls', 'The way upward opens.');
     if (inf.reward) G.after(54, () => G.grantAbility(inf.reward));
     G.save('auto');
   }

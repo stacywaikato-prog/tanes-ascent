@@ -69,6 +69,26 @@ const CHROME = process.env.CHROME_PATH || '/usr/bin/google-chrome';
   check('the boss fight starts after the offer', ads.fight);
   check('an ad plays between heavens', ads.inter === 1, 'interstitials: ' + ads.inter);
 
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  // three deaths in a row against a guardian: offer an easier setting, or a skip for a rewarded ad
+  const die = () => p.evaluate(() => { const L = G.World.L, P = G.World.P; P.x = L.arena.x0 + 80; P.y = L.arena.floor - P.h; G.S.mode = 'play'; if (!G.Boss.active) G.Boss.start(L.b.boss); G.S.mode = 'play'; P.hp = 0; G.onPlayerDeath(); G.loadLevel(3, true); });
+  await p.evaluate(() => { const A = G.ads; A.enabled = true; A.rewardReady = true; A.showRewarded = done => setTimeout(() => done(true), 30); G.prefs.diff = 'normal'; G.S.bossFails = 0; G.S.bosses = []; G.S.ab = ['wings']; G.S.mode = 'play'; G.loadLevel(3, false); G.World.P.hp = G.S.maxHp; });
+  for (let k = 0; k < 3; k++) { await die(); await sleep(150); }
+  await p.waitForFunction(() => G.S.mode === 'bosshelp', { timeout: 5000 }).catch(() => {});
+  const help = await p.evaluate(() => ({ mode: G.S.mode, items: document.title && G.S.mode === 'bosshelp' }));
+  check('after 3 deaths to a guardian, the help screen appears', help.mode === 'bosshelp', help.mode);
+  await p.evaluate(() => { G.input.pressed.ok = 1; }); // first item: skip with an ad
+  await p.waitForFunction(() => G.S.mode === 'play' || G.S.mode === 'popup', { timeout: 5000 }).catch(() => {});
+  await sleep(1500);
+  const sk = await p.evaluate(() => ({ gate: G.World.L.gate.open, beaten: G.S.bosses.includes('ngarara'), skipped: (G.S.skipped || []).includes('ngarara'), dash: G.S.ab.includes('dash') }));
+  check('watching the ad skips the guardian, opens the gate and still gives its gift', sk.gate && sk.beaten && sk.skipped && sk.dash, JSON.stringify(sk));
+  await p.evaluate(() => { G.S.bossFails = 0; G.S.skipped = []; });
+  for (let k = 0; k < 3; k++) { await p.evaluate(() => { G.S.bosses = []; }); await die(); await sleep(150); }
+  await p.waitForFunction(() => G.S.mode === 'bosshelp', { timeout: 5000 }).catch(() => {});
+  const easy = await p.evaluate(() => { if (G.S.mode !== 'bosshelp') return { mode: G.S.mode }; G.input.pressed.down = 1; return new Promise(r => setTimeout(() => { G.input.pressed.ok = 1; setTimeout(() => r({ mode: G.S.mode, diff: G.prefs.diff, boss: G.Boss.active }), 200); }, 100)); });
+  check('or choose to make it easier, and the fight starts again', easy.diff === 'assist' && easy.boss, JSON.stringify(easy));
+  await p.evaluate(() => { G.Boss.end(); G.prefs.diff = 'normal'; G.ads.enabled = false; });
+
   check('no page errors', errs.length === 0, errs.join(' | '));
   await b.close(); process.exit(fails.length ? 1 : 0);
 })();

@@ -23,7 +23,7 @@
 
   if (!AdMob) {
     A.showInterstitial = done => done && done();
-    A.showRewarded = (onReward, done) => done && done(false);
+    A.showRewarded = done => done && done(false);
     return;
   }
 
