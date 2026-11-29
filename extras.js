@@ -404,6 +404,18 @@
       s = S();
     if (!L || !P) return;
     L.seenX = Math.max(L.seenX || 0, P.x);
+    // adaptive music: the full mix comes in when creatures are close or a trial is running, and holds for 4 seconds after
+    if (s.mode === 'play' && !G.Boss.active) {
+      let near = !!(L.trial && L.trial.active);
+      if (!near)
+        for (const e of L.enemies)
+          if (!e.dead && Math.abs(e.x + e.w / 2 - P.x - 5) < 170 && Math.abs(e.y - P.y) < 110) {
+            near = true;
+            break;
+          }
+      if (near) L.dangerT = s.time;
+      G.audio.setIntensity(L.dangerT != null && s.time - L.dangerT < 240 ? 1 : 0);
+    }
     const px = P.x + 5,
       py = P.y + 11;
     // charged light and bursts reveal hidden platforms and clear dark zones

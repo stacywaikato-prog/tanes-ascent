@@ -1732,14 +1732,16 @@
     if (e.buf) return e;
     if (!e.loading && !e.failed) {
       e.loading = true;
-      fetch('music/score/' + e.f)
-        .then(r => {
-          if (!r.ok) throw new Error(r.status);
-          return r.arrayBuffer();
-        })
-        .then(ab => A.ctx.decodeAudioData(ab))
-        .then(buf => {
-          Object.assign(e, { buf, a: 0, b: e.once ? buf.duration : Math.min(buf.duration, e.len || buf.duration), gain: e.g || 1, pos: 0 });
+      const get = f =>
+        fetch('music/score/' + f)
+          .then(r => {
+            if (!r.ok) throw new Error(r.status);
+            return r.arrayBuffer();
+          })
+          .then(ab => A.ctx.decodeAudioData(ab));
+      Promise.all([get(e.f), e.calm ? get(e.calm) : null])
+        .then(([buf, cbuf]) => {
+          Object.assign(e, { buf, cbuf, a: 0, b: e.once ? buf.duration : Math.min(buf.duration, e.len || buf.duration), gain: e.g || 1, pos: 0 });
           e.loading = false;
           if (A.mood === m) A.applyTracks(1.2, true);
         })
@@ -1752,6 +1754,22 @@
   };
   /* warm the cache: decode the next few tracks the player is likely to need */
   A.preloadScore = ms => ms.forEach(m => A.scoreTrack(m));
+  /* adaptive heaven music: 0 = the calm explore layer, 1 = the full mix. Rises quickly when danger appears,
+     settles slowly after it passes. */
+  A.intensity = 0;
+  A.setIntensity = I => {
+    I = I > 0.5 ? 1 : 0;
+    if (I === A.intensity) return;
+    A.intensity = I;
+    const p = A.playing;
+    if (!p || !p.gF || !A.ctx) return;
+    const t = now(),
+      tc = I ? 0.5 : 1.6;
+    p.gF.gain.cancelScheduledValues(t);
+    p.gC.gain.cancelScheduledValues(t);
+    p.gF.gain.setTargetAtTime(I ? 1 : 0, t, tc);
+    p.gC.gain.setTargetAtTime(I ? 0 : 1, t, tc);
+  };
   /* a recorded track for this mood is still loading: hold the synth back so it doesn't flash in for a second */
   A.scorePending = m => {
     const e = (window.SCORE_MANIFEST || {})[m];
@@ -1812,6 +1830,7 @@
     p.g.gain.setValueAtTime(p.g.gain.value, t);
     p.g.gain.linearRampToValueAtTime(0, t + fade);
     p.src.stop(t + fade + 0.05);
+    if (p.src2) p.src2.stop(t + fade + 0.05);
     setTimeout(
       () => {
         try {
@@ -1839,10 +1858,29 @@
         if (want.once) want.pos = 0;
         g.gain.value = 0;
         g.gain.linearRampToValueAtTime(want.gain, t + fade);
-        src.connect(g).connect(A.musicBus);
+        g.connect(A.musicBus);
         const offset = want.pos || 0;
+        let src2 = null,
+          gF = null,
+          gC = null;
+        if (want.cbuf) {
+          // two layers of the same loop, locked together: calm for exploring, full when danger is near
+          gF = A.ctx.createGain();
+          gC = A.ctx.createGain();
+          const I = A.intensity || 0;
+          gF.gain.value = Math.sin((I * Math.PI) / 2);
+          gC.gain.value = Math.cos((I * Math.PI) / 2);
+          src.connect(gF).connect(g);
+          src2 = A.ctx.createBufferSource();
+          src2.buffer = want.cbuf;
+          src2.loop = !want.once;
+          src2.loopStart = want.a;
+          src2.loopEnd = want.b;
+          src2.connect(gC).connect(g);
+          src2.start(t, want.a + offset);
+        } else src.connect(g);
         src.start(t, want.a + offset);
-        A.playing = { src, g, tr: want, started: t, offset };
+        A.playing = { src, src2, g, gF, gC, tr: want, started: t, offset };
       }
     }
     // the procedural score sits under a custom track only where no custom track covers this state

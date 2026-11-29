@@ -39,67 +39,93 @@ window.SCORE_MANIFEST = {
  "h1": {
   "f": "H1.ogg",
   "len": 86.6224,
-  "id": "c169098a-9a98-4cff-8491-2c49acbc42fa"
+  "id": "c169098a-9a98-4cff-8491-2c49acbc42fa",
+  "calm": "H1c.ogg",
+  "g": 0.91
  },
  "h10": {
   "f": "H10.ogg",
   "len": 102.5529,
-  "id": "ded3809c-ca7e-48c4-9b06-ad6ced305e84"
+  "id": "ded3809c-ca7e-48c4-9b06-ad6ced305e84",
+  "calm": "H10c.ogg",
+  "g": 0.66
  },
  "h11": {
   "f": "H11.ogg",
   "len": 97.6463,
-  "id": "e1a94a86-c981-4223-8254-bd8e16f9cee8"
+  "id": "e1a94a86-c981-4223-8254-bd8e16f9cee8",
+  "calm": "H11c.ogg",
+  "g": 0.715
  },
  "h12": {
   "f": "H12.ogg",
   "len": 45.3166,
-  "id": "8daeba09-fa8c-4627-89ff-3e8b7eb059f3"
+  "id": "8daeba09-fa8c-4627-89ff-3e8b7eb059f3",
+  "calm": "H12c.ogg",
+  "g": 0.85
  },
  "h13": {
   "f": "H13.ogg",
   "len": 94.1972,
-  "id": "e3b4b9be-b7ea-4c26-8a18-97c83ebd923c"
+  "id": "e3b4b9be-b7ea-4c26-8a18-97c83ebd923c",
+  "calm": "H13c.ogg",
+  "g": 0.775
  },
  "h2": {
   "f": "H2.ogg",
   "len": 96.433,
-  "id": "14110d3a-004c-4f5c-8623-8b89363544a5"
+  "id": "14110d3a-004c-4f5c-8623-8b89363544a5",
+  "calm": "H2c.ogg",
+  "g": 0.821
  },
  "h3": {
   "f": "H3.ogg",
   "len": 94.6673,
-  "id": "222b2025-eb34-4186-b4e9-0b01ab8f4c6b"
+  "id": "222b2025-eb34-4186-b4e9-0b01ab8f4c6b",
+  "calm": "H3c.ogg",
+  "g": 0.84
  },
  "h4": {
   "f": "H4.ogg",
   "len": 38.6537,
-  "id": "48c7f238-bc45-40b6-817a-c48fac312c28"
+  "id": "48c7f238-bc45-40b6-817a-c48fac312c28",
+  "calm": "H4c.ogg",
+  "g": 0.86
  },
  "h5": {
   "f": "H5.ogg",
   "len": 109.982,
-  "id": "6d688c69-f6a1-4e25-a4b9-f15bc7ffb9d0"
+  "id": "6d688c69-f6a1-4e25-a4b9-f15bc7ffb9d0",
+  "calm": "H5c.ogg",
+  "g": 0.83
  },
  "h6": {
   "f": "H6.ogg",
   "len": 50.8956,
-  "id": "506fd6cd-7943-4c30-83e7-fbb900464fc6"
+  "id": "506fd6cd-7943-4c30-83e7-fbb900464fc6",
+  "calm": "H6c.ogg",
+  "g": 0.766
  },
  "h7": {
   "f": "H7.ogg",
   "len": 121.2686,
-  "id": "86eb932d-a457-4900-b98d-d306c2745a53"
+  "id": "86eb932d-a457-4900-b98d-d306c2745a53",
+  "calm": "H7c.ogg",
+  "g": 0.784
  },
  "h8": {
   "f": "H8.ogg",
   "len": 36.9478,
-  "id": "005d4f21-24cf-4341-9027-2441697f07d2"
+  "id": "005d4f21-24cf-4341-9027-2441697f07d2",
+  "calm": "H8c.ogg",
+  "g": 0.757
  },
  "h9": {
   "f": "H9.ogg",
   "len": 50.6904,
-  "id": "6abfcba7-8bbc-4d0d-ba6b-f293bd7fdfd6"
+  "id": "6abfcba7-8bbc-4d0d-ba6b-f293bd7fdfd6",
+  "calm": "H9c.ogg",
+  "g": 0.623
  },
  "journey": {
   "f": "M1.ogg",
