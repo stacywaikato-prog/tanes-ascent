@@ -28,7 +28,13 @@
             android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
         </provider>
+
+        <!-- Google AdMob app id: set in res/values/strings.xml (Google's test id until release) -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="@string/admob_app_id" />
     </application>
 
-    <!-- No permissions: the game runs fully offline and collects nothing. -->
+    <!-- Internet is needed for the ads between heavens and the optional refill ad. The game itself plays offline. -->
+    <uses-permission android:name="android.permission.INTERNET" />
 </manifest>

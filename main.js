@@ -486,6 +486,26 @@
   };
 
   /* ---------- level flow ---------- */
+  const kindDone = (L, n, s) => {
+    const kind = L.b.boss || (n === 13 ? 'whiro' : null);
+    return !kind || s.bosses.includes(kind);
+  };
+  /* the goal of each heaven, shown as it begins */
+  const HEAVEN_GOAL = (n, L) => {
+    if (n === 13) return 'Face Whiro and bring the kete home.';
+    if (L.b.boss) return 'A guardian waits ahead. Reach it and win the way through.';
+    if (W.ABIL_AT[n]) return 'A shrine here holds a new gift. Find it, then reach the gate.';
+    return 'Find the gate to the next heaven. Secrets glow nearby.';
+  };
+  /* Whiro speaks to Tāne as he climbs */
+  const WHIRO_SAYS = {
+    2: 'You tore our parents apart, little brother. Every step you climb, I will be waiting.',
+    4: 'The storms answer to me now. Turn back while the forest still shelters you.',
+    6: 'The moon will not light your way. The guardians of these heavens are mine.',
+    8: 'Do you hear them? My army fills the sky between you and the kete.',
+    10: 'These heavens break before my army. Soon you will too.',
+    12: 'One heaven left. Come, then. I will take the kete from your hands myself.'
+  };
   G.loadLevel = (n, atCheck) => {
     const s = S();
     s.n = n;
@@ -535,8 +555,19 @@
         if (Math.abs(p.x + 3 - sx) < 4) p.lit = true;
       });
     }
+    if (atCheck && s.bossRetry && L.arena && !(kindDone(L, n, s))) {
+      sx = L.arena.x0 + 74; // just past the trigger: the fight starts again at once
+      sy = L.arena.floor - 23;
+    }
+    const retried = atCheck && s.bossRetry && L.arena;
+    s.bossRetry = false;
     W.P = W.newPlayer(sx, sy, s);
     W.P.safe = { x: sx, y: sy };
+    if (retried) G.after(20, () => G.toast('Back to the fight', 'Tāne rises at the arena. The guardian is waiting.'));
+    if (!atCheck) {
+      G.after(70, () => G.toast(G.BIOMES[n].name, HEAVEN_GOAL(n, L)));
+      if (WHIRO_SAYS[n]) G.after(330, () => G.toast('Whiro', WHIRO_SAYS[n]));
+    }
     hpTrail = lastHp = W.P.hp;
     const kind = L.b.boss || (n === 13 ? 'whiro' : null);
     if (kind && s.bosses.includes(kind)) {
@@ -607,11 +638,13 @@
     const next = S().n;
     summary = null;
     S().mode = 'cine-wait';
-    G.go(() => G.chapter(next, () => G.go(() => G.loadLevel(next, false))));
+    // an ad between heavens (Android app only); the journey carries on when it closes
+    G.ads.showInterstitial(() => G.go(() => G.chapter(next, () => G.go(() => G.loadLevel(next, false)))));
   };
   G.onPlayerDeath = () => {
     const s = S();
     if (s.mode !== 'play') return;
+    s.bossRetry = !!G.Boss.active; // quick retry: rise again at the arena, not the last pou
     if (s.lv) {
       s.lv.deaths++;
       if (s.lv.deaths === 4 && G.prefs.diff !== 'assist')
@@ -997,6 +1030,32 @@
         ]
       ].filter(Boolean),
     summary: () => [['Continue the ascent', leaveSummary]],
+    refill: () => [
+      [
+        'Watch an ad: full health and mana',
+        () => {
+          const s = S();
+          s.mode = 'refill-wait';
+          G.ads.showRewarded(got => {
+            if (got) {
+              W.P.hp = s.maxHp;
+              W.P.mana = s.maxMana;
+              G.audio.sfx('heal');
+              G.fx.burst(W.P.x + 5, W.P.y + 10, '#f2c14e', 18, 2, { k: 'glow', g: 0 });
+            }
+            s.mode = 'play';
+            G.Boss.start(W.L.b.boss || 'whiro');
+          });
+        }
+      ],
+      [
+        'No thanks, fight now',
+        () => {
+          S().mode = 'play';
+          G.Boss.start(W.L.b.boss || 'whiro');
+        }
+      ]
+    ],
     crashed: () => [
       [
         'Reload from the last checkpoint',
@@ -1304,6 +1363,11 @@
       case 'crashed':
         runMenu(MENU.crashed());
         break;
+      case 'refill':
+        runMenu(MENU.refill());
+        break;
+      case 'refill-wait':
+        break;
       case 'lore': {
         const n = s.lore.length ? Math.max(...s.lore) : 0;
         const list = [...Object.keys(G.LORE).map(Number), 'kupu'];
@@ -1391,7 +1455,20 @@
     G.fx.update();
     // boss trigger
     const L = W.L;
-    if (L.arena && !L.bossDone && !G.Boss.active && W.P.x > L.arena.x0 + 70) G.Boss.start(L.b.boss || 'whiro');
+    if (L.arena && !L.bossDone && !G.Boss.active && W.P.x > L.arena.x0 + 70) {
+      const P = W.P,
+        hurt = P.hp < s.maxHp || P.mana < s.maxMana;
+      if (G.ads.enabled && G.ads.rewardReady && hurt && !L.refillAsked) {
+        // offer a full refill for a rewarded ad (Android app only)
+        L.refillAsked = true;
+        P.vx = 0;
+        s.mode = 'refill';
+        menuSel = 0;
+        G.audio.sfx('popup');
+        return;
+      }
+      G.Boss.start(L.b.boss || 'whiro');
+    }
     if (G.Boss.active === false && L.arena && L.gate.open) L.bossDone = true;
     const [tx, ty] = camTarget();
     cam.x += (tx - cam.x) * 0.1;
@@ -1538,6 +1615,8 @@
         'pause',
         'popup',
         'bossintro',
+        'refill',
+        'refill-wait',
         'dead',
         'slots',
         'controls',
@@ -1734,6 +1813,12 @@
       });
     }
     if (s.mode === 'summary' && summary) drawSummary();
+    if (s.mode === 'refill' || s.mode === 'refill-wait') {
+      dim(0.6);
+      G.txt('A GUARDIAN WAITS', VW / 2, 70, { size: 11, font: 'display', color: '#f2c14e', align: 'center' });
+      G.txt('Rise to full health and mana before the fight?', VW / 2, 84, { size: 5, font: 'body', color: '#efe6d2', align: 'center' });
+      if (s.mode === 'refill') drawMenu(MENU.refill(), VW / 2, 104, 190);
+    }
     if (s.mode === 'crashed') {
       dim(0.9);
       G.txt('SOMETHING WENT WRONG', VW / 2, 64, { size: 13, font: 'display', color: '#c2452a', align: 'center' });

@@ -18,7 +18,7 @@ No install and no server are needed. Progress saves in the browser at every carv
 3. Upload the zip and tick **This file will be played in the browser**.
 4. Set the viewport to **1152 × 720**, and tick **Mobile friendly** and **Fullscreen button**.
 5. Copy the page text from `docs/STORE_PAGE.md`, and add the images from `screenshots/`.
-6. Keep the page **Draft** or **Restricted** until the cultural review in `docs/CULTURAL_REVIEW.md` is back.
+6. Publish when ready. The cultural review is complete (see `docs/CULTURAL_REVIEW.md`).
 
 ## Back it up on GitHub
 
@@ -42,7 +42,8 @@ Each time you change the game, upload the changed files again. GitHub keeps ever
 | `story.js` | Cutscenes, chapter cards, lore and credits |
 | `main.js` | Menus, HUD, settings, saving, summary screens, playtest log |
 | `fonts/` | Oswald and IBM Plex fonts (SIL Open Font License) |
-| `docs/` | Cultural review pack, test matrix, store page text, change log |
+| `ads.js` | Ads in the Android app (Google AdMob): between heavens, and an optional refill before bosses |
+| `docs/` | Cultural review record, ads set-up, test matrix, store page text, change log |
 | `screenshots/` | Store images |
 | `tests/` | Automated browser tests |
 
@@ -66,7 +67,7 @@ Ask each tester to play, then open **Settings → Saves and playtest → Playtes
 
 ## A note on the story
 
-Tellings, names and the number of heavens differ between iwi. This game follows a common outline and claims no single authority. Have the text reviewed by someone who holds these kōrero before release. See `docs/CULTURAL_REVIEW.md`.
+Tellings, names and the number of heavens differ between iwi. This game follows a common outline and claims no single authority. The story, names and content were reviewed and accepted by Stacy, the game's Māori cultural lead, who grew up hearing this story. See `docs/CULTURAL_REVIEW.md`.
 
 ## Licence
 

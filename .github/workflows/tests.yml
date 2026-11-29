@@ -22,6 +22,11 @@ jobs:
         env:
           CHROME_PATH: /usr/bin/google-chrome
         run: node integrity.js
+      - name: Feature tests (ads, quick-retry, spear foothold, goals)
+        working-directory: tests
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: node features.js
 
   traversal:
     # Plays every heaven with the gates opened and reports how far it got. Report only: the bot can't solve

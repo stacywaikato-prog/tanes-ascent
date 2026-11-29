@@ -1,5 +1,18 @@
 # Change log
 
+## 1.6.0-beta — 30 November 2026: ads and design-audit improvements
+
+- **Ads in the Android app (Google AdMob):** an ad plays between heavens, after the heaven summary. Before each boss, if Tāne is hurt or low on mana, the player can watch an ad for a full refill or fight straight away. No ads in the browser build. Uses Google's test IDs until the real ones go in; see `docs/ADS_SETUP.md`.
+- **Consent:** players in Europe and the UK see Google's consent prompt before ads load.
+- **Privacy policy** rewritten for ads.
+- **Boss quick-retry:** dying in a boss fight brings Tāne back at the arena, and the fight starts again at once. No walk back from the last pou.
+- **Heaven goals:** each heaven opens with a short goal: the shrine, the gate, the guardian or Whiro.
+- **Whiro speaks:** a line from Whiro every second heaven as Tāne climbs.
+- **Star Spear foothold:** a charged Star Spear that hits a wall sticks there as a one-way ledge for about six seconds (two at most, not during boss fights).
+- **Secret hints:** gold motes rise from a hidden secret when Tāne is near, even through rock.
+- **Cultural review complete:** the README and review record now say the content is reviewed and accepted by the cultural lead.
+- **Tests:** new `tests/features.js` with 13 checks for all of the above, including a fake AdMob.
+
 ## 1.5.0-beta — 29 November 2026: audit follow-through
 
 - **More enemies in the quiet heavens:** pekapeka from Whiro's army now fly over the path in Rangi Tuarima (2), Tuawhitu (3) and Tuawaru (3). These heavens had 0–1 enemies.

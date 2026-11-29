@@ -714,7 +714,7 @@
     burst: { name: 'Mana Burst', text: 'Your mana rises like the tide. Press {burst} (or hold {down} and press {light}) to release it.' },
     spear: {
       name: 'Star Spear',
-      text: 'The light the birds carried back, made sharp. Hold {light} to charge a spear that pierces every foe.'
+      text: 'The light the birds carried back, made sharp. Hold {light} to charge a spear that pierces every foe and sticks in walls as a foothold.'
     }
   };
 
@@ -2252,11 +2252,34 @@
       if (W.solid(bl.x + (bl.vx > 0 ? bl.w : 0), bl.y + bl.h / 2)) {
         bl.life = 0;
         G.fx.burst(bl.x, bl.y, '#7fe6f0', 6, 1.5);
+        if (bl.pierce && !G.Boss.active) {
+          // the Star Spear sticks in the wall: a foothold for about six seconds
+          const dir = Math.sign(bl.vx),
+            wx = Math.floor((bl.x + (dir > 0 ? bl.w : 0)) / T),
+            tx = wx - dir,
+            ty = Math.floor((bl.y + bl.h / 2) / T);
+          if (ty > 0 && ty < L.H && tx > 0 && tx < L.W && L.g[ty][tx] === 0) {
+            L.spearPlats = (L.spearPlats || []).filter(sp => sp.life > 0);
+            if (L.spearPlats.length >= 2) {
+              const old = L.spearPlats.shift();
+              if (L.g[old.ty][old.tx] === 2) L.g[old.ty][old.tx] = 0;
+            }
+            L.g[ty][tx] = 2;
+            L.spearPlats.push({ tx, ty, life: 360 });
+            G.fx.burst(tx * T + 8, ty * T + 2, '#fff1c0', 10, 1.2, { k: 'glow', g: 0 });
+          }
+        }
       }
       const hit = W.hitEnemies(bl, bl.dmg, bl, { proj: true, charged: bl.charged, dir: Math.sign(bl.vx) });
       if (hit && !bl.pierce) bl.life = 0;
     }
     L.bolts = L.bolts.filter(b => b.life > 0);
+    if (L.spearPlats)
+      for (const sp of L.spearPlats)
+        if (--sp.life <= 0 && L.g[sp.ty][sp.tx] === 2) {
+          L.g[sp.ty][sp.tx] = 0;
+          G.fx.burst(sp.tx * T + 8, sp.ty * T + 2, '#fff1c0', 6, 1, { k: 'glow', g: 0 });
+        }
   };
 
   /* ================= ITEMS, CHECKPOINTS, SHRINE ================= */
@@ -2274,6 +2297,9 @@
           it.drop = false;
         }
       }
+      // secrets signal themselves: gold motes rise when Tāne is near, even through rock
+      if (it.k === 'glyph' && !it.gone && S.time % 28 === 0 && Math.abs(it.x - P.x) < 180 && Math.abs(it.y - P.y) < 120)
+        G.fx.add({ x: it.x + 6 + (Math.random() - 0.5) * 10, y: it.y, c: '#f2c14e', k: 'glow', s: 1, life: 40, g: -0.03 });
       if (it.gone || !G.hit(P, it)) continue;
       it.gone = true;
       const cx = it.x + 6,
@@ -2877,6 +2903,7 @@
     G.light.end(ctx);
     // additive glows after light
     for (const bl of L.bolts) G.glow(ctx, bl.x + bl.w / 2 - cx, bl.y - cy, bl.charged ? 20 : 12, bl.charged ? '#fff1c0' : '#7fe6f0', 0.7);
+    if (L.spearPlats) for (const sp of L.spearPlats) if (sp.life > 0) G.glow(ctx, sp.tx * T + 8 - cx, sp.ty * T + 2 - cy, 14, '#fff1c0', Math.min(0.7, sp.life / 60));
     for (const s of L.shots) G.glow(ctx, s.x + 3 - cx, s.y + 3 - cy, 10, s.c || '#9a4aff', 0.5);
     for (const it of L.items)
       if (it.k !== 'kumara')

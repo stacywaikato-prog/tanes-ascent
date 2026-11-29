@@ -1,0 +1,74 @@
+// Checks for the 1.6.0 features: boss quick-retry, heaven goals and Whiro's lines, Star Spear footholds,
+// secret hints, the pre-boss refill offer and the ad between heavens (with a fake AdMob). Exits non-zero on any failure.
+const puppeteer = require('puppeteer-core'), path = require('path');
+const ticks = (p, n) => p.evaluate(n => new Promise(r => { const t0 = G.S.time; (function f() { if (G.S.time - t0 >= n) r(); else setTimeout(f, 10); })(); }), n);
+const CHROME = process.env.CHROME_PATH || '/usr/bin/google-chrome';
+(async () => {
+  const b = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: ['--no-sandbox', '--allow-file-access-from-files', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] });
+  const p = await b.newPage(); await p.setViewport({ width: 1152, height: 720 }); const errs = []; p.on('pageerror', e => errs.push(e.message));
+  const url = 'file://' + path.resolve(__dirname, '../index.html');
+  await p.goto(url); await p.evaluate(() => localStorage.clear()); await p.reload(); await p.waitForFunction(() => G.S.mode === 'title');
+  const fails = []; const check = (name, ok, info) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (info ? '  ' + info : '')); if (!ok) fails.push(name); };
+
+  check('browser build has no ads', await p.evaluate(() => G.ads && G.ads.enabled === false));
+
+  // goal and Whiro's line are queued when a heaven begins
+  const goal = await p.evaluate(() => { const seen = []; const t0 = G.toast; G.toast = (a, b) => { seen.push(a + ': ' + b); t0(a, b); }; G.S.mode = 'play'; G.loadLevel(2, false); return new Promise(r => { const s = G.S.time; (function f() { if (G.S.time - s > 360) { G.toast = t0; r(seen); } else setTimeout(f, 10); })(); }); });
+  check('goal shown as a heaven begins', goal.some(x => /shrine|gate|guardian|kete/.test(x)), goal[0]);
+  check('Whiro speaks in heaven 2', goal.some(x => x.startsWith('Whiro:')));
+
+  // quick retry: dying in a boss fight brings Tāne back at the arena
+  const retry = await p.evaluate(() => {
+    G.S.bosses = []; G.S.mode = 'play'; G.loadLevel(3, false);
+    const L = G.World.L, P = G.World.P; P.x = L.arena.x0 + 80; P.y = L.arena.floor - P.h; G.Boss.start(L.b.boss); G.S.mode = 'play';
+    P.hp = 0; G.onPlayerDeath(); G.loadLevel(3, true);
+    const Q = G.World.P, A = G.World.L.arena; return { ok: Q.x >= A.x0 && Q.x <= A.x0 + 90, x: Q.x, x0: A.x0 };
+  });
+  check('boss quick-retry starts at the arena', retry.ok, `x ${Math.round(retry.x)} arena ${retry.x0}`);
+  await ticks(p, 120);
+  check('retry: the guardian fight begins again', await p.evaluate(() => G.Boss.active || G.S.mode === 'bossintro'));
+
+  // Star Spear sticks in a wall as a one-way foothold, then fades
+  const spear = await p.evaluate(() => {
+    G.S.mode = 'play'; G.loadLevel(9, false); G.Boss.end();
+    const W = G.World, L = W.L, T = 16; let wall = null;
+    for (let ty = 4; ty < L.H - 2 && !wall; ty++) for (let tx = 4; tx < L.W - 4; tx++) if (L.g[ty][tx] === 0 && L.g[ty][tx - 1] === 0 && L.g[ty][tx - 2] === 0 && L.g[ty][tx + 1] === 1) { wall = { tx, ty }; break; }
+    if (!wall) return { ok: false, why: 'no wall' };
+    L.bolts.push({ x: wall.tx * T - 40, y: wall.ty * T + 5, w: 22, h: 6, vx: 5.5, life: 70, dmg: 5, pierce: true, charged: true, hit: new Set() });
+    return { wall };
+  });
+  await ticks(p, 30);
+  const sp = await p.evaluate(w => { const L = G.World.L; return { plat: L.g[w.ty][w.tx] === 2, n: (L.spearPlats || []).length }; }, spear.wall || { tx: 0, ty: 0 });
+  check('Star Spear makes a foothold in a wall', sp.plat && sp.n === 1, JSON.stringify(sp));
+  await ticks(p, 380);
+  check('the foothold fades after a few seconds', await p.evaluate(w => G.World.L.g[w.ty][w.tx] === 0, spear.wall || { tx: 0, ty: 0 }));
+
+  // secrets send up gold motes when Tāne is near
+  const motes = await p.evaluate(() => { G.S.mode = 'play'; G.loadLevel(4, false); const L = G.World.L, P = G.World.P, g = L.items.find(i => i.k === 'glyph'); P.x = g.x - 60; P.y = g.y; const n0 = G.fx.list.length; for (let i = 0; i < 60; i++) { G.S.time++; G.World.updateItems(); } return G.fx.list.filter(f => f.c === '#f2c14e').length; });
+  check('secrets give off a hint nearby', motes > 0, motes + ' motes');
+
+  // fake AdMob: refill offer before a boss, and an ad between heavens
+  const ads = await p.evaluate(() => new Promise(res => {
+    const A = G.ads; A.enabled = true; A.rewardReady = true; let inter = 0;
+    A.showRewarded = done => setTimeout(() => done(true), 30);
+    A.showInterstitial = done => { inter++; done(); };
+    G.S.bosses = []; G.S.mode = 'play'; G.loadLevel(6, false);
+    const L = G.World.L, P = G.World.P; P.x = L.arena.x0 + 80; P.y = L.arena.floor - P.h; P.hp = 10; P.mana = 0;
+    setTimeout(() => {
+      const offered = G.S.mode === 'refill';
+      G.input.pressed.ok = 1;
+      setTimeout(() => {
+        const out = { offered, refilled: G.World.P.hp === G.S.maxHp && G.World.P.mana === G.S.maxMana, fight: !!G.Boss.active };
+        G.Boss.end(); G.S.mode = 'play'; G.levelComplete();
+        setTimeout(() => { G.input.pressed.ok = 1; setTimeout(() => { out.inter = inter; res(out); }, 2500); }, 2500);
+      }, 600);
+    }, 400);
+  }));
+  check('refill offered before a boss when hurt', ads.offered);
+  check('watching the ad refills health and mana', ads.refilled);
+  check('the boss fight starts after the offer', ads.fight);
+  check('an ad plays between heavens', ads.inter === 1, 'interstitials: ' + ads.inter);
+
+  check('no page errors', errs.length === 0, errs.join(' | '));
+  await b.close(); process.exit(fails.length ? 1 : 0);
+})();
