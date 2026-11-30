@@ -1079,9 +1079,19 @@
           G.Boss.start(kind);
         };
       return [
-        G.ads.enabled && [
-          'Skip this guardian (watch an ad)',
+        [
+          G.ads.enabled ? 'Skip this guardian (watch an ad)' : 'Skip this guardian',
           () => {
+            const pass = () => {
+              s.mode = 'play';
+              G.Boss.skip(kind);
+              // carry straight on to the next heaven once the gift has been shown
+              if (kind !== 'whiro') {
+                const go = () => (S().mode === 'play' ? G.after(60, () => S().mode === 'play' && G.levelComplete()) : G.after(20, go));
+                G.after(40, go);
+              }
+            };
+            if (!G.ads.enabled) return pass(); // the web version has no ads, so the skip is free there
             if (!G.ads.rewardReady) {
               G.ads.showRewarded(() => {}); // starts loading one
               G.toast('No ad ready yet', 'Try again in a moment.');
@@ -1090,10 +1100,8 @@
             }
             s.mode = 'bosshelp-wait';
             G.ads.showRewarded(got => {
-              if (got) {
-                s.mode = 'play';
-                G.Boss.skip(kind);
-              } else {
+              if (got) pass();
+              else {
                 s.mode = 'bosshelp';
                 G.toast('The ad didn’t finish', 'Watch it to the end to skip the guardian.');
               }
@@ -1548,7 +1556,7 @@
     if (L.arena && !L.bossDone && !G.Boss.active && W.P.x > L.arena.x0 + 70) {
       const P = W.P,
         hurt = P.hp < s.maxHp || P.mana < s.maxMana;
-      if ((s.bossFails || 0) >= 3 && s.bossFailKind === (L.b.boss || 'whiro') && !L.helpAsked && !s.rush && (G.ads.enabled || G.prefs.diff !== 'assist')) {
+      if ((s.bossFails || 0) >= 3 && s.bossFailKind === (L.b.boss || 'whiro') && !L.helpAsked && !s.rush) {
         // three deaths in a row here: offer an easier setting, or a skip for an ad
         L.helpAsked = true;
         L.refillAsked = true;
@@ -1928,7 +1936,7 @@
       dim(0.7);
       const nm = (G.Boss.INFO[W.L.b.boss || 'whiro'] || {}).name || 'This guardian';
       G.txt(nm.toUpperCase() + ' HOLDS FIRM', VW / 2, 62, { size: 10, font: 'display', color: '#f2c14e', align: 'center', maxW: 340 });
-      G.txt('You have fallen three times in this fight. Make it easier, or pass this guardian by?', VW / 2, 76, {
+      G.txt('Three falls in this fight. The climb matters more than any one guardian: make it easier, or pass on to the next heaven.', VW / 2, 76, {
         size: 5,
         font: 'body',
         color: '#efe6d2',

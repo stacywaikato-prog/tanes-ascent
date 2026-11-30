@@ -296,7 +296,7 @@ window.G = window.G || {};
   /* Difficulty: read from preferences, applied to damage taken, enemy health and guardian health. */
   const DIFF = {
     assist: { dmg: 0.5, enemyHp: 0.75, boss: 0.7 },
-    normal: { dmg: 1, enemyHp: 1, boss: 1 },
+    normal: { dmg: 0.85, enemyHp: 1, boss: 0.9 }, // a climb to enjoy, not a grind: Hard and Toa keep the bite
     hard: { dmg: 1.35, enemyHp: 1.2, boss: 1.25 },
     toa: { dmg: 1.5, enemyHp: 1.35, boss: 1.4, tempo: 1.35, fewerPou: true }
   }; // toa: unlocked by finishing the game

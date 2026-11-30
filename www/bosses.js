@@ -104,12 +104,7 @@
           ob = { x: op[0] - 6, y: op[1] - 6, w: 12, h: 12 };
         if (G.hit(box, ob)) {
           atk.hit.add(key);
-          if (o.proj && !o.charged) {
-            G.audio.sfx('blocked', 1, { x: op[0] });
-            G.fx.burst(op[0], op[1], '#bcd7ff', 6, 1.5);
-            return true;
-          }
-          b.orbs[i] -= o.heavy || o.charged ? 2 : 1;
+          b.orbs[i] -= o.heavy || o.charged ? 2 : 1; // light bolts chip the moons too
           G.audio.sfx('stonehit', 1, { x: op[0] });
           G.fx.burst(op[0], op[1], '#dde8ff', 10, 2);
           if (b.orbs[i] <= 0) {
@@ -117,16 +112,21 @@
             G.audio.sfx('shatter', 1, { x: op[0] });
           }
           if (b.orbs.every(v => v <= 0)) {
-            b.open = 300;
+            // the keeper sinks to the ground, dazed, for 7 seconds: strike it there
+            b.open = 420;
             b.st = 'open';
+            b.openX = b.cx;
+            b.hz = [];
+            L().shots = [];
             G.audio.sfx('coreopen');
             G.audio.sfx('stun');
           }
           return true;
         }
       }
-      hb = { x: b.cx - 18, y: b.cy - 18, w: 36, h: 36 };
+      hb = { x: b.cx - 20, y: b.cy - 20, w: 40, h: 40 };
       if (!b.open) blocked = true;
+      else mult = 1.5;
     }
     if (b.kind === 'ngarara') {
       if (b.st === 'stun') mult = 3;
@@ -344,9 +344,10 @@
           G.bossBanner('The moons quicken');
         }
         b.orbA += b.phase === 2 ? 0.035 : 0.02;
-        const tgtY = b.open > 0 ? fl - 46 : fl - 92;
-        b.cy += (tgtY - b.cy) * 0.05;
-        b.cx = (A.x0 + A.x1) / 2 + Math.sin(b.t * 0.01) * 60;
+        const tgtY = b.open > 0 ? fl - 21 : fl - 92;
+        b.cy += (tgtY - b.cy) * (b.open > 0 ? 0.14 : 0.05);
+        if (b.open > 0) b.cx += ((b.openX || b.cx) - b.cx) * 0.2;
+        else b.cx += ((A.x0 + A.x1) / 2 + Math.sin(b.t * 0.01) * 60 - b.cx) * 0.05;
         b.x = b.cx - 20;
         b.y = b.cy - 20;
         if (b.open > 0) {
@@ -354,26 +355,26 @@
           if (b.open <= 0) {
             b.orbs = [2, 2, 2, 2];
             b.st = 'idle';
-            b.stT = 60;
+            b.stT = 110; // a breather while it rises again
             G.audio.sfx('barrier', 0.6);
           }
           break;
         }
         if (b.stT <= 0) {
           const r = Math.random();
-          if (r < 0.55) {
-            const xs = b.phase === 2 ? [px - 6, px + (Math.random() < 0.5 ? -70 : 70)] : [px - 6];
-            xs.forEach(x => b.hz.push({ x, y: A.top, w: 14, h: fl - A.top, t: 80, live: 30, dmg: 18, kind: 'beam' }));
+          if (r < 0.4) {
+            // one moonbeam where Tāne stands, with a long, clear warning
+            b.hz.push({ x: px - 6, y: A.top, w: 14, h: fl - A.top, t: 110, live: 22, dmg: 10, kind: 'beam' });
             G.audio.sfx('warn');
-            b.stT = 110;
+            b.stT = 150;
           } else {
-            const n = b.phase === 2 ? 12 : 8;
+            const n = b.phase === 2 ? 8 : 6;
             for (let i = 0; i < n; i++) {
               const a = (i / n) * PI * 2 + b.t * 0.01;
-              shot({ x: b.cx, y: b.cy, vx: Math.cos(a) * 1.6, vy: Math.sin(a) * 1.6, c: '#bcd7ff', dmg: 12, ghost: true, life: 220 });
+              shot({ x: b.cx, y: b.cy, vx: Math.cos(a) * 1.25, vy: Math.sin(a) * 1.25, c: '#bcd7ff', dmg: 8, ghost: true, life: 220 });
             }
             G.audio.sfx('moonvolley');
-            b.stT = 90;
+            b.stT = 120;
           }
         }
         break;
@@ -491,7 +492,7 @@
     // contact damage
     const X = B.ext[b.kind];
     const body = X ? X.body(b) : b.kind === 'moonkeeper' ? { x: b.cx - 16, y: b.cy - 16, w: 32, h: 32 } : b;
-    if (body && G.hit(p, body) && !(b.kind === 'ngarara' && b.st === 'stun'))
+    if (body && G.hit(p, body) && !(b.kind === 'ngarara' && b.st === 'stun') && !(b.kind === 'moonkeeper' && b.open > 0))
       G.World.hurtPlayer(b.kind === 'whiro' ? 20 : (X && X.touch) || 16, b.x + b.w / 2);
     if (b.kind === 'moonkeeper')
       for (let i = 0; i < 4; i++)
@@ -729,9 +730,9 @@
         for (let i = 0; i < h.h; i += 6) ctx.fillRect(x + 2 + (i % 12 ? 0 : h.w - 6), y + i, 2, 3);
       } else {
         const c = h.gold ? '#fff1c0' : '#e8f1ff';
-        ctx.fillStyle = G.alpha(c, 0.9);
+        ctx.fillStyle = G.alpha(c, h.kind === 'beam' && !h.gold ? 0.6 : 0.9);
         ctx.fillRect(x + 3, y, h.w - 6, h.h);
-        G.glow(ctx, x + h.w / 2, fl - 20 - cy, 30, c, 0.6);
+        G.glow(ctx, x + h.w / 2, fl - 20 - cy, 30, c, h.kind === 'beam' && !h.gold ? 0.35 : 0.6);
       }
     }
     const fl2 = b.flash > 0 && b.flash % 2;
@@ -770,6 +771,12 @@
         ctx.beginPath();
         ctx.arc(b.cx - cx, b.cy - cy, 24, 0, 7);
         ctx.stroke();
+        for (let i = 0; i < 3; i++) {
+          const a = t * 0.1 + i * 2.1;
+          ctx.fillStyle = '#f2c14e';
+          ctx.fillRect(b.cx - cx + Math.cos(a) * 14, b.cy - 26 - cy + Math.sin(a) * 3, 2, 2);
+        }
+        if (b.open > 60 || b.open % 10 < 5) G.txt('STRIKE!', b.cx - cx, b.cy - 34 - cy, { size: 5, font: 'display', color: '#f2c14e', align: 'center' });
       }
     }
     if (b.kind === 'champion') {
@@ -862,7 +869,7 @@
     const b = B.b;
     if (!b) return;
     if (b.motes) for (const m of b.motes) if (!m.got) G.light.add(m.x - cx, m.y - cy, 34, 1);
-    for (const h of b.hz) if (h.t < h.live && h.kind === 'beam') G.light.add(h.x + h.w / 2 - cx, h.y + h.h - 30 - cy, 60, 1);
+    for (const h of b.hz) if (h.t < h.live && h.kind === 'beam') G.light.add(h.x + h.w / 2 - cx, h.y + h.h - 30 - cy, 50, 0.5);
     if (b.kind === 'moonkeeper') G.light.add(b.cx - cx, b.cy - cy, 90, 0.8);
     if (B.ext[b.kind] && B.ext[b.kind].lights) B.ext[b.kind].lights(b, cx, cy);
   };
