@@ -3,6 +3,7 @@
 ## 1.8.0-beta (30 November 2026)
 
 **A kinder climb.**
+- **Fix: no more getting stuck at the last gate.** If you continue a finished journey, you start in Toi-o-ngā-Rangi with Whiro already beaten and his gate open. Walking through that gate (▲ ASCEND) used to look for a 14th heaven that doesn't exist, and the game froze. It now plays the ending.
 - **Every guardian shows when to strike:** gold stars and "STRIKE!" over the weak spot whenever a guardian is open, and touching it then doesn't hurt. Ngārara (dazed), Pouākai (grounded), Moon Keeper (sunk), Hollow Host (the lit heart), Champion (after a lunge or guard break), Shadow Tāne (recovering) and Whiro (tired after his lunge).
 - **Weakness tips:** a line under each guardian's health bar says what it is weak to and when to attack. It reads "STRIKE NOW!" during an opening. Whiro's tip changes with his phases. Turn it off with Settings › Progress bar and hints.
 - **Whiro tires after his lunge:** he drifts for a moment and takes 1.5× damage. His health rises from 120 to 130 to balance this.

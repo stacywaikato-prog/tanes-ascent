@@ -132,6 +132,14 @@ const CHROME = process.env.CHROME_PATH || '/usr/bin/google-chrome';
     setTimeout(() => { clearInterval(iv); const b = G.Boss.b; b.st = 'tired'; b.stT = 50; const h0 = b.hp; G.Boss.hitTest({ x: b.x - 50, y: b.y - 50, w: b.w + 100, h: b.h + 100 }, 4, { hit: new Set() }, {}); const r = { tired: seen.has('tired'), dmg: +(h0 - b.hp).toFixed(2) }; G.Boss.end(); res(r); }, 9000);
   }));
   check('Whiro tires after a lunge and takes extra damage then', wt.none || (wt.dmg > 4), JSON.stringify(wt));
+
+  // regression: continuing a finished journey puts Tāne in Toi-o-ngā-Rangi with Whiro beaten; the open gate leads to the ending
+  const fg = await p.evaluate(() => new Promise(res => {
+    G.S.bosses = ['ngarara', 'pouakai', 'moonkeeper', 'host', 'champion', 'shadow', 'whiro']; G.S.mode = 'play'; G.loadLevel(13, false);
+    const L = G.World.L, P = G.World.P; P.x = L.gate.x + 19; P.y = L.gate.y - P.h;
+    setTimeout(() => { const r = { open: L.gate.open, mode: G.S.mode, n: G.S.n }; setTimeout(() => { r.later = G.S.mode; r.ending = G.Cine.shots.length > 0; G.Cine.finish(); G.S.mode = 'title'; res(r); }, 2500); }, 600);
+  }));
+  check('after Whiro is beaten, the last gate plays the ending (no 14th heaven)', fg.open && fg.n === 13 && fg.later === 'cine' && fg.ending, JSON.stringify(fg));
   check('no page errors', errs.length === 0, errs.join(' | '));
   await b.close(); process.exit(fails.length ? 1 : 0);
 })();
