@@ -123,22 +123,102 @@
     G.input.touchHeld = () => down > 0 && G.input.last === 'touch';
   }
   const C = (G.Cine = { shots: [], i: 0, t: 0, done: null });
-  C.play = (shots, done) => {
+  /* Story text reads like a visual novel: it types out, then waits for a tap ("Tap to continue"),
+     or, with Auto on, waits long enough to read and moves on by itself. */
+  const CPF = 1.8; // frames per letter as the text types out
+  const auto = () => (G.prefs && G.prefs.story) === 'auto';
+  const readTime = s => (s.text ? 70 + s.text.length * 2 : 0); // frames to read a line once it has typed out
+  const typed = s => !s.text || C.n >= s.text.length;
+  // frames this shot runs for when it moves on by itself
+  C.durOf = s => (s.text && !s.full ? Math.max(s.dur, Math.ceil(s.text.length * CPF) + readTime(s)) : s.dur);
+  const waits = s => s.text && !s.full && !s.hold && !s.noAdvance && !auto();
+  C.play = (shots, done, opt = {}) => {
     C.shots = shots;
     C.i = 0;
     C.t = 0;
+    C.n = 0;
+    C.wt = 0;
+    C.out = 0;
+    C.ask = null;
     C.done = done;
+    C.opt = opt; // { adSkip: skipping needs a rewarded ad in the app, skip: what skipping runs instead of done }
     G.S.mode = 'cine';
   };
+  C.toggleAuto = () => {
+    G.prefs.story = auto() ? 'tap' : 'auto';
+    G.savePrefs && G.savePrefs();
+    G.audio.sfx('select');
+  };
+  C.wantSkip = () => {
+    if (!(C.opt && C.opt.adSkip)) return C.skip();
+    C.ask = { sel: 0, t: 0, msg: '' };
+    G.audio.sfx('popup');
+  };
+  C.skip = () => {
+    const sk = C.opt && C.opt.skip;
+    if (!sk) return C.finish();
+    C.shots = [];
+    C.done = null;
+    C.opt = {};
+    C.ask = null;
+    sk();
+  };
+  C.askItems = () => [
+    ['Keep watching', () => (C.ask = null)],
+    [
+      G.ads.enabled ? 'Skip the ending (watch an ad)' : 'Skip the ending',
+      () => {
+        if (!G.ads.enabled) return C.skip(); // the web version has no ads, so the skip is free there
+        if (!G.ads.rewardReady) {
+          G.ads.showRewarded(() => {}); // starts loading one
+          C.ask.msg = 'No ad ready yet. Try again in a moment.';
+          G.audio.sfx('error');
+          return;
+        }
+        C.ask.wait = true;
+        G.ads.showRewarded(got => {
+          if (!C.ask) return;
+          C.ask.wait = false;
+          if (got) C.skip();
+          else C.ask.msg = 'The ad didn’t finish. Watch it to the end to skip.';
+        });
+      }
+    ]
+  ];
   C.update = () => {
     const s = C.shots[C.i];
     if (!s) return;
+    if (C.ask) {
+      // "skip the ending?" — the story pauses underneath
+      const A = C.ask,
+        it = C.askItems();
+      A.t++;
+      if (A.wait) return;
+      if (G.tap('down') || G.tap('up')) {
+        A.sel = (A.sel + 1) % it.length;
+        G.audio.sfx('select');
+      }
+      if (G.tap('back') || G.tap('pause')) {
+        C.ask = null;
+        G.audio.sfx('back');
+      } else if (A.t > 10 && (G.tap('ok') || G.tap('jump') || G.tap('attack'))) {
+        G.audio.sfx('confirm');
+        it[A.sel][1]();
+      }
+      return;
+    }
     C.t++;
+    if (s.text && C.n < s.text.length) {
+      C.n = Math.min(s.text.length, C.n + 1 / CPF);
+      if (C.t % 5 === 0) G.audio.sfx('tick', 0.6);
+    } else C.wt++;
     if (s.sfx && C.t === 1) G.audio.sfx(s.sfx);
     if (s.mood && C.t === 1) G.audio.setMood(s.mood, s.moodFade || 1.5);
-    if (s.text && C.t % 4 === 0 && C.t / 1.2 < s.text.length) G.audio.sfx('tick', 0.6);
-    if (G.tap('pause') || G.tap('back')) {
-      C.finish();
+    if (G.tap('pause') || G.tap('back')) return C.wantSkip();
+    if (G.tap('light') && !s.full && !s.hold) C.toggleAuto();
+    if (C.out) {
+      // fading out after "continue"
+      if (++C.out > 14) C.next();
       return;
     }
     if (s.hold) {
@@ -168,61 +248,69 @@
       }
       return;
     }
-    if (!s.noAdvance && (G.tap('ok') || G.tap('jump') || G.tap('attack')) && C.t > 25) {
-      if (C.t < s.text.length * 1.2 + 10 && s.text) C.t = Math.max(C.t, s.text.length * 1.2 + 12);
-      else C.next();
+    if (!s.noAdvance && (G.tap('ok') || G.tap('jump') || G.tap('attack')) && C.t > 20) {
+      if (!typed(s)) C.n = s.text.length; // first tap shows the whole line
+      else C.out = 1; // next tap moves on
       return;
     }
-    if (C.t > s.dur) C.next();
+    if (waits(s)) return; // tap to continue: the line stays until you are ready
+    if (C.t > C.durOf(s)) C.next();
   };
   C.next = () => {
     G.audio.sfx('select', 0.7);
     C.i++;
     C.t = 0;
+    C.n = 0;
+    C.wt = 0;
+    C.out = 0;
     if (C.i >= C.shots.length) C.finish();
   };
   C.finish = () => {
     const d = C.done;
     C.shots = [];
     C.done = null;
+    C.ask = null;
+    C.opt = {};
     if (d) d();
+  };
+  const hit = (x, y, w, h, fn) => G.addHit && G.addHit(x, y, w, h, fn);
+  const skipBtn = full => {
+    const touch = G.input.last === 'touch',
+      label = touch ? 'SKIP ❯❯' : G.prompt('back') + ': skip';
+    G.txt(label, VW - 6, G.VH - 5, { size: 4, font: 'mono', color: full ? '#5a4a44' : '#8f7f70', align: 'right' });
+    hit(VW - 52, G.VH - 13, 52, 13, () => C.wantSkip());
   };
   C.draw = ctx => {
     const s = C.shots[C.i];
     if (!s) return;
-    const k = Math.min(1, C.t / s.dur);
+    const D = C.durOf(s),
+      k = Math.min(1, C.t / D);
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, VW, G.VH);
     s.draw(ctx, C.t, k);
     if (s.full) {
-      G.txt(G.input.last === 'touch' ? '❚❚ to skip' : G.prompt('back') + ': skip', VW - 6, G.VH - 5, {
-        size: 3.6,
-        font: 'mono',
-        color: '#5a4a44',
-        align: 'right'
-      });
-      return;
+      skipBtn(true);
+      return drawAsk(ctx);
     }
     // letterbox
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, VW, 18);
     ctx.fillRect(0, G.VH - 52, VW, 52);
-    // fade in/out
+    // fade in/out (a line waiting for a tap stays up; it fades once you continue)
     const fi = Math.min(1, C.t / 18),
-      fo = Math.min(1, (s.dur - C.t) / 18),
+      fo = C.out ? 1 - C.out / 14 : waits(s) ? 1 : Math.min(1, (D - C.t) / 18),
       a = 1 - Math.min(fi, Math.max(0, fo));
     if (a > 0) {
       ctx.fillStyle = `rgba(0,0,0,${a})`;
       ctx.fillRect(0, 18, VW, G.VH - 70);
     }
     if (s.title) G.txt(s.title, VW / 2, 34, { size: s.titleSize || 14, font: 'display', color: '#f2c14e', align: 'center', alpha: fi });
-    if (s.text) {
-      const n = Math.floor(C.t / 1.2);
-      G.txt(s.text.slice(0, n), VW / 2, G.VH - 42, { size: 6.2, font: 'body', color: '#efe6d2', align: 'center', maxW: 330, lh: 9 });
-    }
+    if (s.text) G.txt(s.text.slice(0, Math.floor(C.n)), VW / 2, G.VH - 44, { size: 6.2, font: 'body', color: '#efe6d2', align: 'center', maxW: 330, lh: 9 });
+    if (s.tip) G.txt('TIP  ' + s.tip, 8, 11, { size: 4, font: 'mono', color: '#c2452a', maxW: 300 });
+    const touch = G.input.last === 'touch';
     if (s.hold) {
       const pul = 0.55 + 0.45 * Math.sin(C.t * 0.15);
-      G.txt(G.input.last === 'touch' ? 'Press and hold to push' : 'Hold ' + G.prompt('jump') + ' to push', VW / 2, G.VH - 18, {
+      G.txt(touch ? 'Press and hold to push' : 'Hold ' + G.prompt('jump') + ' to push', VW / 2, G.VH - 18, {
         size: 6,
         font: 'display',
         color: '#f2c14e',
@@ -233,16 +321,75 @@
       ctx.fillRect(VW / 2 - 50, G.VH - 12, 100, 3);
       ctx.fillStyle = '#f2c14e';
       ctx.fillRect(VW / 2 - 50, G.VH - 12, 100 * (C.push || 0), 3);
-      return;
+      skipBtn();
+      return drawAsk(ctx);
     }
-    G.txt(G.input.last === 'touch' ? 'Tap to continue' : G.prompt('ok') + ': continue · ' + G.prompt('back') + ': skip', VW - 6, G.VH - 6, {
+    // bottom row: AUTO toggle · continue prompt · SKIP
+    const on = auto();
+    G.txt((touch ? '' : G.prompt('light') + ': ') + 'AUTO ' + (on ? 'ON ▶' : 'OFF'), 6, G.VH - 5, {
       size: 4,
       font: 'mono',
-      color: '#8f7f70',
-      align: 'right'
+      color: on ? '#f2c14e' : '#8f7f70'
     });
-    if (s.tip) G.txt('TIP  ' + s.tip, 8, G.VH - 6, { size: 4, font: 'mono', color: '#c2452a', maxW: 230 });
+    hit(0, G.VH - 13, 64, 13, () => C.toggleAuto());
+    if (s.text && !s.noAdvance) {
+      const done = typed(s),
+        blink = 0.5 + 0.5 * Math.sin(C.t * 0.15);
+      if (done && !on) {
+        G.txt(touch ? '▼  Tap to continue' : '▼  ' + G.prompt('ok') + ': continue', VW / 2, G.VH - 5, {
+          size: 4.6,
+          font: 'display',
+          color: '#f2c14e',
+          align: 'center',
+          alpha: 0.55 + 0.45 * blink
+        });
+      } else if (on && done) {
+        // auto: a thin bar shows when it will move on
+        const r = G.clamp(C.wt / readTime(s), 0, 1);
+        ctx.fillStyle = '#2a1a14';
+        ctx.fillRect(VW / 2 - 30, G.VH - 7, 60, 2);
+        ctx.fillStyle = '#f2c14e';
+        ctx.fillRect(VW / 2 - 30, G.VH - 7, 60 * r, 2);
+      }
+    }
+    skipBtn();
+    drawAsk(ctx);
   };
+  function drawAsk(ctx) {
+    const A = C.ask;
+    if (!A) return;
+    ctx.fillStyle = 'rgba(0,0,0,.88)';
+    ctx.fillRect(0, 0, VW, G.VH);
+    G.txt('SKIP THE ENDING?', VW / 2, 70, { size: 11, font: 'display', color: '#f2c14e', align: 'center' });
+    G.txt('Tāne’s climb is complete and your journey is saved. Skipping goes straight to the title screen.', VW / 2, 84, {
+      size: 5,
+      font: 'body',
+      color: '#efe6d2',
+      align: 'center',
+      maxW: 290
+    });
+    if (A.wait) {
+      G.txt('Playing the ad…', VW / 2, 116, { size: 5, font: 'mono', color: '#8f7f70', align: 'center' });
+      return;
+    }
+    C.askItems().forEach(([label, fn], i) => {
+      const y = 108 + i * 16,
+        sel = i === A.sel;
+      if (sel) {
+        ctx.fillStyle = '#a8361f';
+        ctx.fillRect(VW / 2 - 90, y - 7, 180, 13);
+        ctx.fillStyle = '#f2c14e';
+        ctx.fillRect(VW / 2 - 90, y - 7, 2, 13);
+      }
+      G.txt(label, VW / 2, y + 2, { size: 5.4, font: 'body', color: sel ? '#ffffff' : '#d9ccb8', align: 'center' });
+      hit(VW / 2 - 90, y - 7, 180, 13, () => {
+        A.sel = i;
+        G.audio.sfx('confirm');
+        fn();
+      });
+    });
+    if (A.msg) G.txt(A.msg, VW / 2, 148, { size: 4.4, font: 'body', color: '#e0603a', align: 'center', maxW: 280 });
+  }
 
   /* ================= DRAW HELPERS ================= */
   const grad = (ctx, a, b, y0 = 18, y1 = 188) => {
@@ -671,11 +818,15 @@
         }
       }
     ];
-    C.play(shots, () => {
-      G.endingSong = true;
-      G.audio.song('credits', true);
-      G.credits(done);
-    });
+    C.play(
+      shots,
+      () => {
+        G.endingSong = true;
+        G.audio.song('credits', true);
+        G.credits(done);
+      },
+      { adSkip: true, skip: done }
+    );
   };
   G.credits = done => {
     /* The credits roll as Stacy's credits song plays: the camera drifts down through all twelve heavens to
