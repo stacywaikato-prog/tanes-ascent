@@ -3,6 +3,9 @@
 ## 1.8.0-beta (30 November 2026)
 
 **A kinder climb.**
+- **Story text reads like a visual novel:** text types out more slowly, then waits on screen with "▼ Tap to continue". The first tap shows the whole line and the next tap moves on. This applies to the opening, chapter cards, the descent and the ending.
+- **Auto mode:** tap AUTO in the bottom-left corner, press the light key, or use Settings › Game › Story text. Each line then stays up long enough to read (a gold bar shows the time left) and moves on by itself.
+- **Skipping the ending asks first:** "Keep watching" is the default. In the Android app, skipping needs a rewarded ad. On the web there are no ads, so it's free. Skipping also skips the credits. Other cutscenes still skip freely with SKIP ❯❯.
 - **Every guardian shows when to strike:** gold stars and "STRIKE!" over the weak spot whenever a guardian is open, and touching it then doesn't hurt. Ngārara (dazed), Pouākai (grounded), Moon Keeper (sunk), Hollow Host (the lit heart), Champion (after a lunge or guard break), Shadow Tāne (recovering) and Whiro (tired after his lunge).
 - **Weakness tips:** a line under each guardian's health bar says what it is weak to and when to attack. It reads "STRIKE NOW!" during an opening. Whiro's tip changes with his phases. Turn it off with Settings › Progress bar and hints.
 - **Whiro tires after his lunge:** he drifts for a moment and takes 1.5× damage. His health rises from 120 to 130 to balance this.
