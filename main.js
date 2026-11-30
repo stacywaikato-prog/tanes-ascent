@@ -611,6 +611,13 @@
   G.levelComplete = () => {
     const s = S();
     if (s.mode !== 'play') return;
+    // Toi-o-ngā-Rangi is the last heaven: its gate (open once Whiro has fallen, e.g. when continuing a finished
+    // journey) leads to the ending, not to a fourteenth heaven that does not exist
+    if (s.n >= 13) {
+      G.audio.sfx('gate');
+      G.startEnding();
+      return;
+    }
     s.score += 1000 + Math.round(W.P.hp) * 5;
     G.audio.sfx('gate');
     G.audio.duck(0.5, 1, 2);

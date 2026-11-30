@@ -3,6 +3,7 @@
 ## 1.8.0-beta (30 November 2026)
 
 **A kinder climb.**
+- **Fix: no more getting stuck at the last gate.** If you continue a finished journey, you start in Toi-o-ngā-Rangi with Whiro already beaten and his gate open. Walking through that gate (▲ ASCEND) used to look for a 14th heaven that doesn't exist, and the game froze. It now plays the ending.
 - **Story text reads like a visual novel:** text types out more slowly, then waits on screen with "▼ Tap to continue". The first tap shows the whole line and the next tap moves on. This applies to the opening, chapter cards, the descent and the ending.
 - **Auto mode:** tap AUTO in the bottom-left corner, press the light key, or use Settings › Game › Story text. Each line then stays up long enough to read (a gold bar shows the time left) and moves on by itself.
 - **Skipping the ending asks first:** "Keep watching" is the default. In the Android app, skipping needs a rewarded ad. On the web there are no ads, so it's free. Skipping also skips the credits. Other cutscenes still skip freely with SKIP ❯❯.

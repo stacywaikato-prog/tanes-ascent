@@ -133,6 +133,13 @@ const CHROME = process.env.CHROME_PATH || '/usr/bin/google-chrome';
   }));
   check('Whiro tires after a lunge and takes extra damage then', wt.none || (wt.dmg > 4), JSON.stringify(wt));
 
+  // regression: continuing a finished journey puts Tāne in Toi-o-ngā-Rangi with Whiro beaten; the open gate leads to the ending
+  const fg = await p.evaluate(() => new Promise(res => {
+    G.S.bosses = ['ngarara', 'pouakai', 'moonkeeper', 'host', 'champion', 'shadow', 'whiro']; G.S.mode = 'play'; G.loadLevel(13, false);
+    const L = G.World.L, P = G.World.P; P.x = L.gate.x + 19; P.y = L.gate.y - P.h;
+    setTimeout(() => { const r = { open: L.gate.open, mode: G.S.mode, n: G.S.n }; setTimeout(() => { r.later = G.S.mode; r.ending = G.Cine.shots.length > 0; G.Cine.finish(); G.S.mode = 'title'; res(r); }, 2500); }, 600);
+  }));
+  check('after Whiro is beaten, the last gate plays the ending (no 14th heaven)', fg.open && fg.n === 13 && fg.later === 'cine' && fg.ending, JSON.stringify(fg));
   // story text reads like a visual novel: it waits for a tap, or moves on by itself with Auto
   const sl = ms => new Promise(r => setTimeout(r, ms));
   await p.evaluate(() => { G.Boss.end(); G.prefs.story = 'tap'; window.__d = 0; G.Cine.play([{ dur: 30, text: 'Hello there, Tāne.', draw() {} }], () => (window.__d = 1)); });
