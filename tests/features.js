@@ -140,6 +140,38 @@ const CHROME = process.env.CHROME_PATH || '/usr/bin/google-chrome';
     setTimeout(() => { const r = { open: L.gate.open, mode: G.S.mode, n: G.S.n }; setTimeout(() => { r.later = G.S.mode; r.ending = G.Cine.shots.length > 0; G.Cine.finish(); G.S.mode = 'title'; res(r); }, 2500); }, 600);
   }));
   check('after Whiro is beaten, the last gate plays the ending (no 14th heaven)', fg.open && fg.n === 13 && fg.later === 'cine' && fg.ending, JSON.stringify(fg));
+  // story text reads like a visual novel: it waits for a tap, or moves on by itself with Auto
+  const sl = ms => new Promise(r => setTimeout(r, ms));
+  await p.evaluate(() => { G.Boss.end(); G.prefs.story = 'tap'; window.__d = 0; G.Cine.play([{ dur: 30, text: 'Hello there, Tāne.', draw() {} }], () => (window.__d = 1)); });
+  await sl(2500);
+  const vn1 = await p.evaluate(() => ({ mode: G.S.mode, i: G.Cine.i, d: window.__d }));
+  await p.evaluate(() => (G.input.pressed.ok = 1));
+  await sl(800);
+  const vn2 = await p.evaluate(() => window.__d);
+  check('story text waits for a tap, then moves on', vn1.mode === 'cine' && vn1.i === 0 && !vn1.d && vn2 === 1, JSON.stringify([vn1, vn2]));
+  await p.evaluate(() => { G.prefs.story = 'auto'; window.__d = 0; G.Cine.play([{ dur: 30, text: 'Hello there, Tāne.', draw() {} }], () => (window.__d = 1)); });
+  await sl(800);
+  const au1 = await p.evaluate(() => window.__d);
+  await sl(2500);
+  const au2 = await p.evaluate(() => window.__d);
+  check('with Auto on, it gives time to read, then moves on by itself', !au1 && au2 === 1, JSON.stringify([au1, au2]));
+  // skipping the ending asks first; free on the web, a rewarded ad in the app
+  const sk1 = await p.evaluate(async () => {
+    G.prefs.story = 'tap'; G.ads.enabled = false; window.__e = 0; G.ending(() => (window.__e = 1));
+    await new Promise(r => setTimeout(r, 300)); G.input.pressed.back = 1;
+    await new Promise(r => setTimeout(r, 200)); const asked = !!G.Cine.ask, label = G.Cine.askItems()[1][0];
+    G.Cine.askItems()[1][1](); return { asked, label, e: window.__e, left: G.Cine.shots.length };
+  });
+  check('skipping the ending asks first and is free on the web (no credits after)', sk1.asked && sk1.e === 1 && sk1.left === 0 && !/ad/.test(sk1.label), JSON.stringify(sk1));
+  const sk2 = await p.evaluate(async () => {
+    G.ads.enabled = true; G.ads.rewardReady = true; const real = G.ads.showRewarded; let shown = 0; G.ads.showRewarded = cb => { shown++; cb(true); };
+    window.__e = 0; G.ending(() => (window.__e = 1));
+    await new Promise(r => setTimeout(r, 300)); G.input.pressed.back = 1;
+    await new Promise(r => setTimeout(r, 200)); const label = G.Cine.askItems()[1][0]; G.Cine.askItems()[1][1]();
+    G.ads.showRewarded = real; G.ads.enabled = false; return { label, shown, e: window.__e };
+  });
+  check('in the app, skipping the ending plays a rewarded ad first', /ad/.test(sk2.label) && sk2.shown === 1 && sk2.e === 1, JSON.stringify(sk2));
+  await p.evaluate(() => { G.S.mode = 'title'; });
   check('no page errors', errs.length === 0, errs.join(' | '));
   await b.close(); process.exit(fails.length ? 1 : 0);
 })();

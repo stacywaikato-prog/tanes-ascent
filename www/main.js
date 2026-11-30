@@ -55,7 +55,7 @@
   G.textQueue = [];
 
   /* ---------- preferences, haptics, device-aware prompts ---------- */
-  G.prefs = { shake: true, vibrate: true, hints: true, diff: 'normal', text: 1, calm: false };
+  G.prefs = { shake: true, vibrate: true, hints: true, diff: 'normal', text: 1, calm: false, story: 'tap' };
   try {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) G.prefs.calm = true;
   } catch (e) {}
@@ -67,6 +67,7 @@
       localStorage.setItem('tanes-ascent-prefs', JSON.stringify(G.prefs));
     } catch (e) {}
   };
+  G.savePrefs = savePrefs;
   G.buzz = ms => {
     if (G.prefs.vibrate && G.input.last === 'touch' && navigator.vibrate)
       try {
@@ -257,6 +258,7 @@
     click = null,
     hover = null;
   const addHit = (x, y, w, h, fn, i) => hits.push({ x, y, w, h, fn, i });
+  G.addHit = addHit; // cutscenes register their AUTO / SKIP buttons here
   const inside = (h, p) => p.x >= h.x && p.x <= h.x + h.w && p.y >= h.y && p.y <= h.y + h.h;
   const cabEl = document.getElementById('cab');
   const toGame = e => {
@@ -950,6 +952,10 @@
         return [
           ['Difficulty  ◀ ' + dname[G.prefs.diff] + ' ▶', cycDiff, cycDiff],
           ['Progress bar and hints: ' + on('hints'), tog('hints')],
+          ['Story text: ' + (G.prefs.story === 'auto' ? 'auto (moves on by itself)' : 'tap to continue'), () => {
+            G.prefs.story = G.prefs.story === 'auto' ? 'tap' : 'auto';
+            savePrefs();
+          }],
           ['Vibration (touch): ' + on('vibrate'), tog('vibrate')],
           ['Charge light: ' + (G.prefs.holdToggle ? 'tap to start and release' : 'hold'), tog('holdToggle')],
           ['Hold Strike for heavy (touch): ' + (G.prefs.holdHeavy === false ? 'off' : 'on'), () => {
