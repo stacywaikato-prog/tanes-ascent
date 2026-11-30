@@ -16,18 +16,21 @@
       name: 'Pouākai',
       line: 'The great hunting bird, sent by Whiro. Dodge its dive, then strike while it is grounded.',
       hp: 34,
+      tip: 'WEAKNESS: the ground. Dodge its dive, then strike while it is grounded.',
       reward: null
     },
     host: {
       name: 'The Hollow Host',
       line: 'A swarm of lost wairua. Only one is the heart. Come close or strike a decoy to see it.',
-      hp: 30,
+      hp: 38,
+      tip: 'WEAKNESS: the glowing heart. Get close to light it, then strike that one.',
       reward: null
     },
     shadow: {
       name: 'Shadow Tāne',
       line: 'Whiro made a shadow from your own climb. It knows your moves. Punish it when it overreaches.',
-      hp: 40,
+      hp: 46,
+      tip: 'WEAKNESS: overreaching. Bait its dash or leap, then strike while it recovers.',
       reward: null
     }
   });
@@ -40,6 +43,7 @@
     start(b, A, fl) {
       Object.assign(b, { w: 40, h: 22, x: A.x1 - 120, y: fl - 120, st: 'circle', stT: 100, tx: 0, ty: 0, dives: 0, home: fl - 118 });
     },
+    weak: b => (b.st === 'grounded' ? [b.x + b.w / 2, b.y - 16] : null),
     body: b => (b.st === 'grounded' ? null : { x: b.x + 6, y: b.y + 4, w: b.w - 12, h: b.h - 8 }),
     mult: b => (b.st === 'grounded' ? 1.6 : b.st === 'circle' || b.st === 'rise' ? 0.6 : 1),
     update(b, p, px, A, fl, hp) {
@@ -178,6 +182,14 @@
       for (let i = 0; i < 5; i++) sp.push({ gone: 0, bob: 0, core: i === 2 });
       Object.assign(b, { w: 40, h: 40, cx: A.x1 - 140, cy: fl - 80, x: 0, y: 0, sp, orb: 0, reveal: 0, st: 'drift', stT: 120, dvx: 0, dvy: 0 });
     },
+    weak: b => {
+      for (let i = 0; i < b.sp.length; i++)
+        if (!b.sp[i].gone && lit(b, i)) {
+          const [x, y] = spiritPos(b, i);
+          return [x, y - 14];
+        }
+      return null;
+    },
     body: () => null,
     hit(b, box, dmg, o) {
       for (let i = 0; i < b.sp.length; i++) {
@@ -315,6 +327,7 @@
     start(b, A, fl) {
       Object.assign(b, { w: 10, h: 22, x: A.x1 - 110, y: fl - 22, vx: 0, vy: 0, st: 'idle', stT: 70, ground: true, combo: 0 });
     },
+    weak: b => (b.st === 'recover' ? [b.x + b.w / 2, b.y - 12] : null),
     body: b => (b.st === 'recover' ? null : b),
     mult: b => (b.st === 'recover' ? 1.6 : b.st === 'dash' || b.st === 'leap' ? 0.7 : 1),
     hit(b, box, dmg, o) {

@@ -9,21 +9,24 @@
       name: 'Guardian Ngārara',
       line: 'Bound by Whiro to guard this heaven. Its scales turn light aside. Make it charge the wall.',
       hp: 32,
+      tip: 'WEAKNESS: walls. Stand near one, jump its charge, then strike while it is dazed.',
       reward: 'dash'
     },
     moonkeeper: {
       name: 'Keeper of the Moon Gate',
       line: 'It tests all who climb and serves no one. Strike its four moons, then the keeper.',
-      hp: 30,
+      hp: 36,
+      tip: 'WEAKNESS: its moons. Break all four, then strike the keeper when it sinks.',
       reward: 'burst'
     },
     champion: {
       name: "Whiro's Shadow Champion",
       line: 'It blocks from the front. Strike after it lunges, from behind, or with a heavy strike.',
-      hp: 36,
+      hp: 42,
+      tip: 'WEAKNESS: its back. Strike from behind, with a heavy strike, or after a lunge.',
       reward: 'spear'
     },
-    whiro: { name: 'Whiro', line: 'The elder brother. He never forgave the parting. He will not let the kete go.', hp: 120, reward: null }
+    whiro: { name: 'Whiro', line: 'The elder brother. He never forgave the parting. He will not let the kete go.', hp: 130, tip: 'WEAKNESS: after his lunge he tires. Dodge it, then strike.', reward: null }
   };
   B.INFO = INFO;
   B.ext = {}; // extra guardians register here (guardians.js)
@@ -145,6 +148,7 @@
     }
     if (b.kind === 'champion' && b.st === 'recover') mult = 1.5;
     if (b.kind === 'whiro' && b.phase === 3 && !G.World.P.power) blocked = true;
+    else if (b.kind === 'whiro' && b.st === 'tired') mult = 1.5;
     const X = B.ext[b.kind];
     if (X && X.hit) {
       const r = X.hit(b, box, dmg, o);
@@ -492,7 +496,7 @@
     // contact damage
     const X = B.ext[b.kind];
     const body = X ? X.body(b) : b.kind === 'moonkeeper' ? { x: b.cx - 16, y: b.cy - 16, w: 32, h: 32 } : b;
-    if (body && G.hit(p, body) && !(b.kind === 'ngarara' && b.st === 'stun') && !(b.kind === 'moonkeeper' && b.open > 0))
+    if (body && G.hit(p, body) && !B.weak(b))
       G.World.hurtPlayer(b.kind === 'whiro' ? 20 : (X && X.touch) || 16, b.x + b.w / 2);
     if (b.kind === 'moonkeeper')
       for (let i = 0; i < 4; i++)
@@ -629,8 +633,16 @@
       const box = { x: b.face > 0 ? b.x + b.w : b.x - 30, y: b.y + 14, w: 30, h: 14 };
       if (G.hit(p, box)) G.World.hurtPlayer(20, b.x);
       if (b.stT <= 0) {
+        b.st = 'tired';
+        b.stT = b.phase === 4 ? 40 : 60;
+      }
+    } else if (b.st === 'tired') {
+      // spent after the lunge: drifts, open to strikes
+      b.vx *= 0.9;
+      b.x += b.vx;
+      if (b.stT <= 0) {
         b.st = 'idle';
-        b.stT = b.phase === 4 ? 20 : 45;
+        b.stT = b.phase === 4 ? 10 : 20;
       }
     } else if (b.st === 'bolts') {
       if (b.stT % 12 === 0) {
@@ -776,7 +788,6 @@
           ctx.fillStyle = '#f2c14e';
           ctx.fillRect(b.cx - cx + Math.cos(a) * 14, b.cy - 26 - cy + Math.sin(a) * 3, 2, 2);
         }
-        if (b.open > 60 || b.open % 10 < 5) G.txt('STRIKE!', b.cx - cx, b.cy - 34 - cy, { size: 5, font: 'display', color: '#f2c14e', align: 'center' });
       }
     }
     if (b.kind === 'champion') {
@@ -838,6 +849,53 @@
     }
     if (B.ext[b.kind]) B.ext[b.kind].draw(ctx, b, cx, cy, t, img);
     telegraph(ctx, b, cx, cy, t);
+    strikeMark(ctx, b, cx, cy, t);
+  };
+  /* one 'hit it now' language for every boss: gold stars and a STRIKE! mark over the weak spot */
+  B.weak = b => {
+    if (!b || b.dying) return null;
+    const top = (x, y) => [x, y];
+    if (b.kind === 'ngarara') return b.st === 'stun' ? top(b.x + b.w / 2, b.y - 14) : null;
+    if (b.kind === 'moonkeeper') return b.open > 0 ? top(b.cx, b.cy - 34) : null;
+    if (b.kind === 'champion') return b.st === 'recover' || b.st === 'stagger' ? top(b.x + b.w / 2, b.y - 14) : null;
+    if (b.kind === 'whiro') {
+      if (b.st !== 'tired' || (b.phase === 3 && !G.World.P.power)) return null;
+      const sc = b.big ? 1.6 : 1;
+      return top(b.x + b.w / 2, b.y + b.h - 58 * sc - 6);
+    }
+    const X = B.ext[b.kind];
+    return X && X.weak ? X.weak(b) : null;
+  };
+  function strikeMark(ctx, b, cx, cy, t) {
+    const w = B.weak(b);
+    if (!w) {
+      b.weakT = 0;
+      return;
+    }
+    b.weakT = (b.weakT || 0) + 1;
+    const x = w[0] - cx,
+      y = w[1] - cy;
+    if (b.kind === 'whiro')
+      for (let i = 0; i < 3; i++) {
+        const a = t * 0.12 + i * 2.1;
+        ctx.fillStyle = '#f2c14e';
+        ctx.fillRect(x + Math.cos(a) * 14, y + 8 + Math.sin(a) * 3, 2, 2);
+      }
+    // pop in, then a steady gentle pulse (no harsh flashing)
+    const k = Math.min(1, b.weakT / 8),
+      sz = 5 + (1 - k) * 3 + Math.sin(t * 0.25) * 0.4;
+    G.txt('STRIKE!', x, y - 4, { size: sz, font: 'display', color: '#f2c14e', align: 'center', alpha: 0.75 + 0.25 * Math.sin(t * 0.2) });
+  }
+  /* the line under the boss bar: what this guardian is weak to, and when to attack */
+  B.tip = b => {
+    if (!b) return '';
+    if (b.kind === 'whiro') {
+      if (b.phase === 3 && !G.World.P.power) return 'His shroud blocks every strike. Gather the five lights to break it.';
+      if (b.phase >= 2) return 'WEAKNESS: after his lunge he tires. Dodge the lunge and the portals, then strike.';
+    }
+    const X = B.ext[b.kind];
+    if (X && X.tip) return X.tip(b);
+    return (INFO[b.kind] && INFO[b.kind].tip) || '';
   };
   /* one warning language for every boss: before a big attack, a red-pink ring closes in and a mark shows overhead */
   function telegraph(ctx, b, cx, cy, t) {

@@ -62,6 +62,13 @@ const frames = (p, n) => p.evaluate(n => new Promise(r => { let k = 0; (function
   // side trial: touch the stone, win, earn a kete fragment
   await load(4);
   const tr = await p.evaluate(() => { const L = G.World.L, P = G.World.P; if (!L.trial) return null; P.x = L.trial.x; P.y = L.trial.y; return true; });
+  await new Promise(r => setTimeout(r, 300));
+  // trials are optional: touching the stone asks first, and nothing spawns until you say yes
+  const ask = tr && await p.evaluate(() => { const L = G.World.L, r = { mode: G.S.mode, spawned: L.enemies.filter(e => e.trial).length }; G.trialMenu()[0][1](); r.after = G.S.mode; r.declined = L.trial.declined; r.active = L.trial.active; return r; });
+  await new Promise(r => setTimeout(r, 300));
+  const stay = tr && await p.evaluate(() => ({ mode: G.S.mode, active: G.World.L.trial.active }));
+  check('touching a trial stone asks first; "Not now" leaves it alone', ask && ask.mode === 'trialask' && !ask.spawned && ask.after === 'play' && ask.declined && !ask.active && stay.mode === 'play' && !stay.active, JSON.stringify([ask, stay]));
+  await p.evaluate(() => { G.World.L.trial.declined = false; G.askTrial(G.World.L.trial); G.trialMenu()[1][1](); });
   await ticks(p, 3);
   const tr2 = tr && await p.evaluate(() => { const L = G.World.L; const n = L.enemies.filter(e => e.trial).length; for (const e of L.enemies) if (e.trial) e.dead = true; return { active: L.trial.active, n }; });
   await ticks(p, 3);
