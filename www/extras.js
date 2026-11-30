@@ -480,7 +480,10 @@
     const tr = L.trial;
     if (tr) {
       if (tr.cool > 0) tr.cool--;
-      if (!tr.active && !tr.won && !tr.cool && G.hit(P, tr) && !G.Boss.active) startTrial(L, tr);
+      // trials are optional: touching the stone asks first; saying no leaves it be until you step away
+      const touch = G.hit(P, tr);
+      if (!touch) tr.declined = false;
+      if (!tr.active && !tr.won && !tr.cool && !tr.declined && touch && !G.Boss.active && s.mode === 'play') G.askTrial(tr);
       if (tr.active) {
         tr.t--;
         const left = L.enemies.filter(e => e.trial && !e.dead).length;
@@ -507,6 +510,7 @@
       }
     }
   };
+  W.startTrial = tr => startTrial(W.L, tr);
   function startTrial(L, tr) {
     const b = L.b,
       n = L.n,

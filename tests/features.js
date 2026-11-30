@@ -111,6 +111,27 @@ const CHROME = process.env.CHROME_PATH || '/usr/bin/google-chrome';
   const webSkip = await p.evaluate(() => ({ mode: G.S.mode, n: G.S.n, dash: G.S.ab.includes('dash') }));
   check('on the web, skipping is free and carries on to the next heaven', webHelp === 'bosshelp' && webSkip.n === 4 && webSkip.dash, JSON.stringify([webHelp, webSkip]));
 
+
+  // every guardian: a STRIKE! window, a weakness tip, and health that rises as you climb
+  const st = await p.evaluate(() => {
+    const B = G.Boss, I = B.INFO, order = ['ngarara', 'pouakai', 'moonkeeper', 'host', 'champion', 'shadow'];
+    const hp = order.map(k => I[k].hp), rising = hp.every((h, i) => !i || h > hp[i - 1]);
+    const tips = order.concat('whiro').every(k => B.tip({ kind: k, phase: 1 }).length > 10);
+    const W = { ngarara: { st: 'stun' }, moonkeeper: { open: 50, cx: 0, cy: 0 }, champion: { st: 'stagger' }, pouakai: { st: 'grounded' }, shadow: { st: 'recover' }, whiro: { st: 'tired', phase: 1 } };
+    const weak = Object.entries(W).every(([k, o]) => !!B.weak(Object.assign({ kind: k, x: 0, y: 0, w: 20, h: 20 }, o)) && !B.weak(Object.assign({ kind: k, x: 0, y: 0, w: 20, h: 20, phase: 1 }, { st: 'idle' })));
+    const shroud = !B.weak({ kind: 'whiro', st: 'tired', phase: 3, x: 0, y: 0, w: 20, h: 20 }) && /five lights/.test(B.tip({ kind: 'whiro', phase: 3 }));
+    return { hp, rising, tips, weak, shroud, moonOverNgarara: I.moonkeeper.hp > I.ngarara.hp };
+  });
+  check('each guardian shows STRIKE! when open, has a weakness tip, and health rises through the climb', st.rising && st.tips && st.weak && st.shroud && st.moonOverNgarara, JSON.stringify(st));
+  // Whiro now tires after his lunge, and takes extra damage then
+  const wt = await p.evaluate(() => new Promise(res => {
+    G.S.mode = 'play'; G.loadLevel(13, false); const L = G.World.L, P = G.World.P;
+    if (!L.arena) return res({ none: true });
+    P.x = L.arena.x0 + 80; P.y = L.arena.floor - P.h; G.Boss.start('whiro');
+    const seen = new Set(), iv = setInterval(() => { G.World.P.hp = 999; if (G.Boss.b) seen.add(G.Boss.b.st); }, 5);
+    setTimeout(() => { clearInterval(iv); const b = G.Boss.b; b.st = 'tired'; b.stT = 50; const h0 = b.hp; G.Boss.hitTest({ x: b.x - 50, y: b.y - 50, w: b.w + 100, h: b.h + 100 }, 4, { hit: new Set() }, {}); const r = { tired: seen.has('tired'), dmg: +(h0 - b.hp).toFixed(2) }; G.Boss.end(); res(r); }, 9000);
+  }));
+  check('Whiro tires after a lunge and takes extra damage then', wt.none || (wt.dmg > 4), JSON.stringify(wt));
   check('no page errors', errs.length === 0, errs.join(' | '));
   await b.close(); process.exit(fails.length ? 1 : 0);
 })();

@@ -3,6 +3,11 @@
 ## 1.8.0-beta (30 November 2026)
 
 **A kinder climb.**
+- **Every guardian shows when to strike:** gold stars and "STRIKE!" over the weak spot whenever a guardian is open, and touching it then doesn't hurt. Ngārara (dazed), Pouākai (grounded), Moon Keeper (sunk), Hollow Host (the lit heart), Champion (after a lunge or guard break), Shadow Tāne (recovering) and Whiro (tired after his lunge).
+- **Weakness tips:** a line under each guardian's health bar says what it is weak to and when to attack. It reads "STRIKE NOW!" during an opening. Whiro's tip changes with his phases. Turn it off with Settings › Progress bar and hints.
+- **Whiro tires after his lunge:** he drifts for a moment and takes 1.5× damage. His health rises from 120 to 130 to balance this.
+- **Guardian health now rises through the climb:** Ngārara 32 › Pouākai 34 › Moon Keeper 36 (was 30) › Hollow Host 38 (was 30) › Champion 42 (was 36) › Shadow Tāne 46 (was 40).
+- **Trials are optional:** touching a trial stone now asks first. "Not now" is the default and nothing spawns. To be asked again, step away from the stone and come back.
 - **Keeper of the Moon Gate:**
   - Once its four moons break, it sinks to the ground and stays still for 7 seconds, marked "STRIKE!". Hits land there for 1.5× damage, and touching it doesn't hurt.
   - Light bolts now chip the moons too.

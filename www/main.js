@@ -762,6 +762,12 @@
   G.extMenu = { title: [], pause: [] };
   G.extModes = {};
   const extItems = k => G.extMenu[k].map(f => f()).filter(Boolean);
+  G.askTrial = tr => {
+    S().mode = 'trialask';
+    menuSel = 0;
+    G.audio.sfx('popup');
+  };
+  G.trialMenu = () => MENU.trialask();
   const MENU = {
     title: () =>
       [
@@ -1068,6 +1074,24 @@
         ]
       ].filter(Boolean),
     summary: () => [['Continue the ascent', leaveSummary]],
+    trialask: () => {
+      const s = S(),
+        tr = W.L && W.L.trial,
+        no = () => {
+          s.mode = 'play';
+          if (tr) tr.declined = true;
+        };
+      return [
+        ['Not now', no],
+        [
+          'Take the trial',
+          () => {
+            s.mode = 'play';
+            if (tr) W.startTrial(tr);
+          }
+        ]
+      ];
+    },
     bosshelp: () => {
       const s = S(),
         kind = W.L.b.boss || 'whiro',
@@ -1459,6 +1483,12 @@
       case 'bosshelp':
         runMenu(MENU.bosshelp());
         break;
+      case 'trialask':
+        if (G.tap('back') || G.tap('pause')) {
+          G.audio.sfx('back');
+          MENU.trialask()[0][1]();
+        } else runMenu(MENU.trialask());
+        break;
       case 'bosshelp-wait':
         break;
       case 'refill-wait':
@@ -1728,6 +1758,7 @@
         'refill-wait',
         'bosshelp',
         'bosshelp-wait',
+        'trialask',
         'dead',
         'slots',
         'controls',
@@ -1787,6 +1818,14 @@
         ctx.fillStyle = 'rgba(255,255,255,.3)';
         ctx.fillRect(74, 10, 236 * Math.max(0, b.hp / b.max), 1);
         G.txt(b.name.toUpperCase(), VW / 2, 26, { size: 5, font: 'display', color: '#efe6d2', align: 'center' });
+        // weakness / when-to-attack tip (Settings > hints turns it off)
+        const tip = G.prefs.hints && G.Boss.tip(b);
+        if (tip) {
+          const w = G.Boss.weak(b);
+          ctx.fillStyle = 'rgba(0,0,0,.5)';
+          ctx.fillRect(40, 29, VW - 80, 8);
+          G.txt(w ? 'STRIKE NOW!' : tip, VW / 2, 34.5, { size: w ? 4.6 : 3.8, font: w ? 'display' : 'body', color: w ? '#f2c14e' : '#d9ccb8', align: 'center', maxW: VW - 86 });
+        }
       }
       // toasts
       if (s.mode === 'play' || s.mode === 'bossintro') {
@@ -1801,7 +1840,7 @@
           off = age < 12 ? (1 - ease(age / 12)) * 120 : 0,
           w = 132,
           x = VW - w - 6 + off,
-          y = 26 + i * 22 + (b && G.Boss.active ? 10 : 0);
+          y = 26 + i * 22 + (b && G.Boss.active ? 18 : 0);
         ctx.fillStyle = `rgba(8,5,6,${0.82 * a})`;
         ctx.fillRect(x, y - 7, w, q.b ? 19 : 11);
         ctx.fillStyle = `rgba(242,193,78,${a})`;
@@ -1945,6 +1984,18 @@
       });
       if (s.mode === 'bosshelp') drawMenu(MENU.bosshelp(), VW / 2, 100, 210);
       else G.txt('Playing the ad…', VW / 2, 110, { size: 5, font: 'mono', color: '#8f7f70', align: 'center' });
+    }
+    if (s.mode === 'trialask') {
+      dim(0.6);
+      G.txt('A TRIAL STONE', VW / 2, 66, { size: 10, font: 'display', color: '#f2c14e', align: 'center' });
+      G.txt('Optional. Creatures rise around the stone: defeat them all in 35 seconds to win a kete fragment. You can come back any time.', VW / 2, 80, {
+        size: 5,
+        font: 'body',
+        color: '#efe6d2',
+        align: 'center',
+        maxW: 290
+      });
+      drawMenu(MENU.trialask(), VW / 2, 106, 170);
     }
     if (s.mode === 'crashed') {
       dim(0.9);
