@@ -89,6 +89,28 @@ const CHROME = process.env.CHROME_PATH || '/usr/bin/google-chrome';
   check('or choose to make it easier, and the fight starts again', easy.diff === 'assist' && easy.boss, JSON.stringify(easy));
   await p.evaluate(() => { G.Boss.end(); G.prefs.diff = 'normal'; G.ads.enabled = false; });
 
+  // the Keeper of the Moon Gate sinks to the ground, within reach, once its moons are broken
+  const mk = await p.evaluate(() => new Promise(res => {
+    G.S.mode = 'play'; G.loadLevel(6, false); const L = G.World.L, P = G.World.P; P.x = L.arena.x0 + 80; P.y = L.arena.floor - P.h; G.Boss.start('moonkeeper');
+    const iv = setInterval(() => { G.World.P.hp = 200; }, 20);
+    setTimeout(() => { const b = G.Boss.b; G.S.mode = 'play'; b.orbs = [0, 0, 0, 1];
+      const [ox, oy] = [b.cx + Math.cos(b.orbA + 1.5 * Math.PI) * 34, b.cy + Math.sin(b.orbA + 1.5 * Math.PI) * 34];
+      G.Boss.hitTest({ x: ox - 8, y: oy - 8, w: 16, h: 16 }, 1, { hit: new Set() }, { proj: true });
+      setTimeout(() => { clearInterval(iv); const fl = b.A.floor; res({ open: b.open > 0, bottom: Math.round(fl - (b.cy + 20)), beams: b.hz.length }); G.Boss.end(); }, 1500);
+    }, 2500);
+  }));
+  check('a light bolt breaks a moon, and the keeper then sinks to the ground within reach', mk.open && mk.bottom <= 4 && mk.beams === 0, JSON.stringify(mk));
+  // on the web (no ads), the help screen's skip is free and carries on to the next heaven
+  await p.evaluate(() => { G.ads.enabled = false; G.S.bossFails = 3; G.S.bossFailKind = 'ngarara'; G.S.bosses = []; G.S.skipped = []; G.S.ab = ['wings']; G.S.mode = 'play'; G.loadLevel(3, false); const L = G.World.L, P = G.World.P; P.x = L.arena.x0 + 74; P.y = L.arena.floor - P.h; });
+  await p.waitForFunction(() => G.S.mode === 'bosshelp', { timeout: 5000 }).catch(() => {});
+  const webHelp = await p.evaluate(() => G.S.mode);
+  await p.evaluate(() => { G.input.pressed.ok = 1; });
+  await p.waitForFunction(() => G.S.mode === 'popup', { timeout: 5000 }).catch(() => {});
+  await sleep(1500); await p.evaluate(() => { G.input.pressed.ok = 1; }); // close the new-gift card
+  await p.waitForFunction(() => G.S.mode === 'summary' || G.S.n === 4, { timeout: 15000 }).catch(() => {});
+  const webSkip = await p.evaluate(() => ({ mode: G.S.mode, n: G.S.n, dash: G.S.ab.includes('dash') }));
+  check('on the web, skipping is free and carries on to the next heaven', webHelp === 'bosshelp' && webSkip.n === 4 && webSkip.dash, JSON.stringify([webHelp, webSkip]));
+
   check('no page errors', errs.length === 0, errs.join(' | '));
   await b.close(); process.exit(fails.length ? 1 : 0);
 })();

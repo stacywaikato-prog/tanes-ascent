@@ -2,6 +2,14 @@
 
 ## 1.8.0-beta (30 November 2026)
 
+**A kinder climb.**
+- **Keeper of the Moon Gate:**
+  - Once its four moons break, it sinks to the ground and stays still for 7 seconds, marked "STRIKE!". Hits land there for 1.5× damage, and touching it doesn't hurt.
+  - Light bolts now chip the moons too.
+  - Its moonbeams come one at a time, with a longer warning (1.8 s), less damage (10) and a softer glow. Its volleys are smaller and slower.
+- **Normal difficulty:** takes 15% less damage, and guardians have 10% less health. Hard and Toa are unchanged.
+- **Boss help screen:** after every three falls to the same guardian, it offers an easier difficulty, or a skip that carries straight on to the next heaven. The skip needs a rewarded ad in the Android app and is free on the web, where there are no ads.
+
 **Help after three boss deaths.** Fall three times in a row against the same guardian and a screen offers three choices:
 - **Make it easier:** drops the difficulty one step.
 - **Skip this guardian:** after a rewarded ad, the gate opens and the guardian's gift is still given, so later heavens stay passable. A skipped guardian earns no achievement and no score bonus.
