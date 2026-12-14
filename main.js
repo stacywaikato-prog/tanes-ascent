@@ -777,6 +777,24 @@
     G.audio.sfx('popup');
   };
   G.trialMenu = () => MENU.trialask();
+  /* Health and safety notice, shown after the studio intro on every launch (like most games).
+     The first time it waits for the player; after that it moves on by itself after a few seconds. */
+  let notice = null;
+  G.showNotice = () => {
+    notice = { t: 0, first: !G.prefs.noticeSeen };
+    S().mode = 'notice';
+    menuSel = 0;
+  };
+  const leaveNotice = () => {
+    if (!G.prefs.noticeSeen) {
+      G.prefs.noticeSeen = true;
+      savePrefs();
+    }
+    notice = null;
+    S().mode = 'title';
+    menuSel = 0;
+  };
+  G.noticeMenu = () => MENU.notice();
   const MENU = {
     title: () =>
       [
@@ -1087,6 +1105,17 @@
         ]
       ].filter(Boolean),
     summary: () => [['Continue the ascent', leaveSummary]],
+    notice: () => [
+      ['Continue', leaveNotice],
+      [
+        'Reduce flashing and motion: ' + (G.prefs.calm ? 'ON' : 'OFF'),
+        () => {
+          G.prefs.calm = !G.prefs.calm;
+          savePrefs();
+          if (notice) notice.touched = true; // they're reading it: don't move on by itself
+        }
+      ]
+    ],
     trialask: () => {
       const s = S(),
         tr = W.L && W.L.trial,
@@ -1423,6 +1452,18 @@
     switch (s.mode) {
       case 'title':
         runMenu(MENU.title());
+        break;
+      case 'notice':
+        if (notice) {
+          notice.t++;
+          if (G.tap('up') || G.tap('down')) notice.touched = true;
+          // after the first launch it moves on by itself unless the player starts reading the options
+          if (!notice.first && !notice.touched && notice.t > 60 * 7) {
+            leaveNotice();
+            break;
+          }
+          if (notice.t > 30) runMenu(MENU.notice());
+        } else s.mode = 'title';
         break;
       case 'pause':
         if (G.tap('pause') || G.tap('back')) {
@@ -2024,10 +2065,50 @@
       if (crash) G.txt(crash.msg, VW / 2, 160, { size: 3.6, font: 'mono', color: '#8f7f70', align: 'center', maxW: 320, fixed: true });
       G.txt('The error is saved in the playtest report.', VW / 2, 200, { size: 4, font: 'body', color: '#8f7f70', align: 'center' });
     }
+    if (s.mode === 'notice' && notice) drawNotice();
     if (s.mode === 'boot') {
       G.txt('Loading the heavens…', VW / 2, VH / 2, { size: 6, font: 'body', color: '#b9a998', align: 'center' });
     }
     drawWipe();
+  }
+  function drawNotice() {
+    const a = Math.min(1, notice.t / 20);
+    ctx.fillStyle = '#0b0708';
+    ctx.fillRect(0, 0, VW, VH);
+    const T = (str, y, o) => G.txt(str, VW / 2, y, Object.assign({ align: 'center', alpha: a, maxW: 320 }, o));
+    T('HEALTH AND SAFETY', 22, { size: 8, font: 'display', color: '#f2c14e' });
+    T('PHOTOSENSITIVITY WARNING', 38, { size: 5, font: 'mono', color: '#e0603a' });
+    T(
+      'A small number of people may have a seizure when they see flashing lights or patterns, even with no history of epilepsy. This game has flashing light, lightning, screen shake and fast movement.',
+      49,
+      { size: 4.6, font: 'body', color: '#efe6d2', lh: 6.4 }
+    );
+    T(
+      'Stop playing straight away and see a doctor if you feel dizzy, have blurred vision, eye or face twitching, jerking, loss of awareness or confusion. If you or your whānau have had seizures or epilepsy, talk to a doctor before playing.',
+      74,
+      { size: 4.6, font: 'body', color: '#efe6d2', lh: 6.4 }
+    );
+    T('Play in a well-lit room, hold your phone at a comfortable distance, and take a break every hour.', 101, {
+      size: 4.4,
+      font: 'body',
+      color: '#d9ccb8',
+      lh: 6
+    });
+    T(
+      'Tellings of Tāne’s journey differ between iwi; this game follows a common outline and claims no single authority. Your progress is saved on this device.' +
+        (G.ads && G.ads.enabled ? ' This app shows ads; some are optional.' : ''),
+      115,
+      { size: 3.9, font: 'body', color: '#9a8a7a', lh: 5.4 }
+    );
+    if (notice.t > 30) drawMenu(MENU.notice(), VW / 2, 144, 190);
+    if (!notice.first && !notice.touched) {
+      const r = Math.min(1, notice.t / (60 * 7));
+      ctx.fillStyle = '#2a1a14';
+      ctx.fillRect(VW / 2 - 40, VH - 10, 80, 2);
+      ctx.fillStyle = '#f2c14e';
+      ctx.fillRect(VW / 2 - 40, VH - 10, 80 * r, 2);
+    }
+    T('SW AOTEAROA', VH - 16, { size: 3.6, font: 'mono', color: '#5a4a44' });
   }
   function drawSummary() {
     const z = summary,
@@ -2703,9 +2784,10 @@
   G.boot = () => {
     const go = () => {
       if (S().mode === 'boot') {
-        S().mode = 'title';
         G.audio.setMood('story');
         G.audio.setBiome(0);
+        if (navigator.webdriver) S().mode = 'title'; // automated tests go straight to the title
+        else G.showNotice();
       }
     };
     let fontsReady = false,

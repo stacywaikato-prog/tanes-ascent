@@ -172,6 +172,18 @@ const CHROME = process.env.CHROME_PATH || '/usr/bin/google-chrome';
   });
   check('in the app, skipping the ending plays a rewarded ad first', /ad/.test(sk2.label) && sk2.shown === 1 && sk2.e === 1, JSON.stringify(sk2));
   await p.evaluate(() => { G.S.mode = 'title'; });
+
+  // health and safety notice after the studio intro: waits the first time, toggles reduced flashing, then goes to the title
+  const hn = await p.evaluate(async () => {
+    const w = ms => new Promise(r => setTimeout(r, ms));
+    G.prefs.noticeSeen = false; G.prefs.calm = false; G.showNotice();
+    await w(800); const r = { mode: G.S.mode };
+    G.noticeMenu()[1][1](); r.calm = G.prefs.calm;
+    await w(300); r.still = G.S.mode;
+    G.noticeMenu()[0][1](); r.after = G.S.mode; r.seen = G.prefs.noticeSeen;
+    G.prefs.calm = false; return r;
+  });
+  check('health notice shows, can turn on reduced flashing, then goes to the title', hn.mode === 'notice' && hn.calm && hn.still === 'notice' && hn.after === 'title' && hn.seen, JSON.stringify(hn));
   check('no page errors', errs.length === 0, errs.join(' | '));
   await b.close(); process.exit(fails.length ? 1 : 0);
 })();
