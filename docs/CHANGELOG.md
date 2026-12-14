@@ -3,6 +3,7 @@
 ## 1.8.0-beta (30 November 2026)
 
 **A kinder climb.**
+- **Health and safety notice** after the SW Aotearoa intro, on every launch: a photosensitivity (flashing lights) warning, when to stop and see a doctor, a reminder to play in a well-lit room and take breaks, a note that tellings differ between iwi, and that saves stay on the device (plus an ads note in the app). It offers a "Reduce flashing and motion" switch right there. The first time, it waits for Continue; after that it moves on by itself after 7 seconds.
 - **Fix: no more getting stuck at the last gate.** If you continue a finished journey, you start in Toi-o-ngā-Rangi with Whiro already beaten and his gate open. Walking through that gate (▲ ASCEND) used to look for a 14th heaven that doesn't exist, and the game froze. It now plays the ending.
 - **Story text reads like a visual novel:** text types out more slowly, then waits on screen with "▼ Tap to continue". The first tap shows the whole line and the next tap moves on. This applies to the opening, chapter cards, the descent and the ending.
 - **Auto mode:** tap AUTO in the bottom-left corner, press the light key, or use Settings › Game › Story text. Each line then stays up long enough to read (a gold bar shows the time left) and moves on by itself.
