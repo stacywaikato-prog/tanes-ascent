@@ -21,6 +21,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+          cache: gradle
       - name: Install
         run: npm ci
       - name: Copy the game into the app
@@ -34,13 +35,22 @@ jobs:
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
       - name: Build
         working-directory: android
+        shell: bash
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon assembleDebug bundleRelease
+          for attempt in 1 2 3; do
+            if ./gradlew --no-daemon assembleDebug bundleRelease 2>&1 | tee "$RUNNER_TEMP/gradle-build.log"; then
+              break
+            fi
+            if ! grep -q 'Received status code 429' "$RUNNER_TEMP/gradle-build.log" || [ "$attempt" -eq 3 ]; then
+              exit 1
+            fi
+            sleep $((attempt * 60))
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: tanes-ascent-android
