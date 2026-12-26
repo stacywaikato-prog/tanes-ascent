@@ -1,0 +1,22 @@
+# Tāne's Ascent: Ngā Kete o te Wānanga
+
+> Tāne's Ascent is a free 2D action platformer about Māori mythology. Climb the twelve heavens as Tāne and bring the three baskets of knowledge to the people. Plays in your browser.
+
+Light has entered the world, but the people do not yet know how to thrive. Tāne climbs the twelve heavens to Toi-o-ngā-Rangi, where the three kete of knowledge and two sacred stones are kept, while his elder brother Whiro sends the creatures of darkness to stop him. Made by SW Aotearoa in Aotearoa New Zealand to help rangatahi and anyone learn Māori mythology.
+
+## Links
+
+- [Play in the browser](https://stacywaikato-prog.github.io/tanes-ascent/)
+- [Privacy policy](https://stacywaikato-prog.github.io/tanes-ascent/privacy.html)
+
+## Features
+
+- 13 heavens, each with its own sky, weather, music and creatures
+- Taiaha combos, light bolts, a Mana Burst and five divine abilities
+- Four guardians and a four-phase battle with Whiro
+- Assist, Normal and Hard difficulty; key rebinding, larger text and reduced motion
+- Keyboard, gamepad and touch controls; plays on desktop and phone
+
+## Notes
+
+- Free to play. Tellings, names and the number of heavens differ between iwi; the game follows a common outline and claims no single authority.
